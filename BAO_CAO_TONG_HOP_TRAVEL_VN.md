@@ -51,11 +51,19 @@ Tổng cộng có **20 lượt trao đổi** xuyên suốt quá trình cải ti�
 
 ### 2.2. Cấu trúc mã nguồn hiện tại
 
-#### Ứng dụng Android (`app/src/main/java/vn/travelvn/app/` — 17 tệp Java, ~10.000 dòng)
+#### Ứng dụng Android (`app/src/main/java/vn/travelvn/app/` — 33 tệp Java, ~12.174 dòng)
 
 | Tệp | Số dòng | Vai trò chính |
 | --- | ---: | --- |
-| `MainActivity.java` | 5.235 | Trung tâm điều hướng (Trang chủ, Khám phá, Kỷ niệm, Menu, Chuyến đi, Lịch), Wizard tạo chuyến 5 bước, Lịch trình, Chi tiêu, Hành lý, Nhật ký, Tài liệu, Thẻ mở rộng quán ăn, Sao lưu/Khôi phục. |
+| `MainActivity.java` | 4.467 | Trung tâm điều hướng và các màn chính; wizard tạo chuyến đã chuyển sang `TripWizardSection`, các màn lịch trình, chi tiêu, hành lý, nhật ký, tài liệu và sao lưu/khôi phục vẫn còn ở đây. |
+| `TripWizardController.java` | 94 | Quản lý state bản nháp 5 bước, điều hướng, tính số ngày và save/restore khi Activity được tạo lại. |
+| `TripWizardSection.java` | 1.043 | Dựng giao diện wizard 5 bước, chọn điểm đến/ngày/ngân sách/địa điểm/đặc sản và chỗ ở; gọi controller để lưu state. |
+| `ItineraryPlanner.java` | 55 | Quy tắc chọn hoạt động theo ngày, bỏ điểm đã lên lịch và giữ tọa độ của các gợi ý. |
+| `TripTimeline.java` | 50 | Phân nhóm chuyến đang đi/sắp đi/chưa đặt ngày/đã hoàn tất và tính ngày hiện tại, ngày còn lại. |
+| `ExpenseSettlementDialog.java` | 101 | Trình bày bảng quyết toán và chia sẻ giao dịch; nhận kết quả từ `ExpenseSettlement`, không sở hữu dữ liệu chi tiêu. |
+| `ExpenseSettlement.java` | 62 | Chia đều số tiền và tính các giao dịch chuyển tối thiểu, độc lập với giao diện. |
+| `TripRepository.java` | 49 | Ranh giới đọc/ghi chuyến đi và di chuyển dữ liệu legacy sang SQLite. |
+| `RouteOptimizer.java` | 92 | Thuật toán Nearest-Neighbor + 2-opt độc lập giao diện. |
 | `PlaceFeed.java` | 835 | Tải và hiển thị danh sách địa điểm online (Google Places) hoặc offline (`PlaceIndex`), trang chi tiết địa điểm, gợi ý đặc sản vùng miền, chỗ ở gần đó, lưu điểm & đánh giá. |
 | `RegionalGuide.java` | 685 | Cẩm nang **đủ 63 tỉnh thành + 7 thành phố du lịch**: món đặc sản + giá tham khảo VNĐ, khung giá nhà nghỉ/khách sạn, mẹo chọn khu vực, nhận diện loại quán & tạo thực đơn/hạng phòng mẫu (`placeDetails`, `describePlace`). |
 | `AssistantActivity.java` | 556 | Giao diện Trợ lý AI theo từng chuyến đi, lưu lịch sử hội thoại (`chat:<tripId>`), tạo nút bấm `+ Tên địa điểm` để thêm thẳng vào lịch trình. |
@@ -121,7 +129,7 @@ Tổng cộng có **20 lượt trao đổi** xuyên suốt quá trình cải ti�
 Các hạng mục cần cải thiện được xếp theo thứ tự ưu tiên từ **P0 (quan trọng nhất về kỹ thuật)** đến **P3 (nâng tầm sản phẩm & phát hành)**:
 
 ### P0 — Kiến trúc mã nguồn, Lưu trữ & Kiểm thử (Quan trọng nhất để dễ bảo trì)
-1. **Tách nhỏ `MainActivity.java` (hiện 5.235 dòng — "God Activity"):**
+1. **Tách nhỏ `MainActivity.java` (số liệu ban đầu 5.235 dòng; hiện 4.467 dòng):**
    - *Vấn đề:* Toàn bộ 10+ màn hình, hộp thoại và xử lý dữ liệu đang dồn trong một file duy nhất, dễ gây trùng lặp code và khó mở rộng khi làm việc nhóm.
    - *Hướng cải thiện:* Tách theo module rõ ràng: `TripRepository` (đọc/ghi dữ liệu), `WizardController`, `ItinerarySection`, `ExpenseSection`, `ExploreSection`, `CalendarSection`, `PlaceCardHelper`.
 2. **Nâng cấp lưu trữ từ `SharedPreferences` sang cơ sở dữ liệu SQLite:**
@@ -194,9 +202,9 @@ Phần 3 là lộ trình lập trước đó; một số việc nay đã có tro
 
 | Ưu tiên | Hạng mục | Trạng thái sau rà soát |
 | --- | --- | --- |
-| P0 | Tách `MainActivity.java` | **Đang làm một phần.** Đã thêm `TripRepository`, `RouteOptimizer`, `ExpenseSettlement`; giao diện và nhiều xử lý vẫn ở `MainActivity.java` (~5.5 nghìn dòng). Cần tiếp tục tách wizard, lịch trình, chi tiêu, khám phá thành lớp/màn riêng. |
+| P0 | Tách `MainActivity.java` | **Đang làm một phần.** Đã chuyển lưu chuyến sang `TripRepository`; tách thuật toán tuyến (`RouteOptimizer`), chia công nợ (`ExpenseSettlement`), gợi ý ngày (`ItineraryPlanner`), phân loại timeline (`TripTimeline`), hộp thoại quyết toán (`ExpenseSettlementDialog`), state wizard (`TripWizardController`) và giao diện wizard 5 bước (`TripWizardSection`). `MainActivity` hiện còn 4.467 dòng; các màn lịch trình, chi tiêu, khám phá và tiện ích vẫn cần tách tiếp. |
 | P0 | Lưu trữ SQLite & di chuyển dữ liệu | **Đã mở rộng, chưa loại bỏ lớp tương thích.** Có bảng `trips`, `activities`, `done_stops`, `expenses`, `weather_cache`, `packing_items`, `journal_entries`, `reviews` và di chuyển từ SharedPreferences. App hiện vẫn đọc/ghi SharedPreferences song song cho nhiều luồng để giữ tương thích backup; chưa thể coi là chuyển hoàn toàn sang SQLite chuẩn hóa. |
-| P0 | Kiểm thử Android | **Đã bổ sung và chạy unit tests.** Bao gồm tối ưu tuyến đường, chia công nợ, dữ liệu lõi, xếp hạng địa điểm, backup và chọn ngày dự báo; `:app:testDebugUnitTest` đã thành công. Chưa có kiểm thử giao diện/device cho toàn luồng. |
+| P0 | Kiểm thử Android | **Đã bổ sung và chạy 22 unit tests.** Bao gồm tối ưu tuyến đường, chia công nợ, lịch trình ngày, phân loại timeline, dữ liệu lõi, xếp hạng địa điểm, backup và chọn ngày dự báo; `:app:testDebugUnitTest` đã thành công. Chưa có kiểm thử giao diện/device cho toàn luồng. |
 | P1 | Thời tiết theo ngày | **Đã có.** Có gọi Open-Meteo, cache, hiển thị trong lịch; chỉ ghép dự báo với đúng ngày, ngày ngoài khoảng dự báo không bị gán nhầm dự báo đầu kỳ. |
 | P1 | GPS gần tôi | **Đã có.** Xin vị trí tùy chọn và lấy một lần khi tính khoảng cách; thiết bị cần cấp quyền và bật nhà cung cấp vị trí. |
 | P1 | Dự toán chuyến đi | **Đã có.** Kiểm tra hiện trạng trong wizard/chi tiết chuyến; giá là ước lượng tham khảo. |
