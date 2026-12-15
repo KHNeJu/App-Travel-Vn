@@ -201,6 +201,7 @@ Phần 3 là lộ trình lập trước đó; một số việc nay đã có tro
 | P1 | GPS gần tôi | **Đã có.** Xin vị trí tùy chọn và lấy một lần khi tính khoảng cách; thiết bị cần cấp quyền và bật nhà cung cấp vị trí. |
 | P1 | Dự toán chuyến đi | **Đã có.** Kiểm tra hiện trạng trong wizard/chi tiết chuyến; giá là ước lượng tham khảo. |
 | P1 | Dữ liệu địa điểm/Places | **Đã có cục bộ và tích hợp tùy chọn.** Tệp hiện có 10.396 dòng; backend Google Places có TTL cache 15 phút, giới hạn 15 yêu cầu/phút và tối đa 2 yêu cầu đồng thời trong một tiến trình. Dữ liệu ngoài phụ thuộc API key, hạn mức và cấu hình backend; không đồng nghĩa mọi điểm offline đều có ảnh/đánh giá thật. |
+| P1 | Ảnh cho địa điểm | **Đã thêm tìm ảnh theo yêu cầu.** Hiện APK có 52 ảnh đóng gói. Chi tiết địa điểm nay có nút tìm trên Wikimedia Commons, lọc giấy phép CC BY/CC BY-SA/CC0/Public Domain, ghi công và cache ảnh trên máy. Ảnh không được tải hàng loạt sẵn: API Commons trả 403 từ môi trường build hiện tại, nên lượt này không thể nhập thêm tệp ảnh offline. |
 | P2 | Đồng bộ cloud/cộng tác | **Chưa triển khai.** Firebase hiện dùng cho xác thực; dữ liệu chuyến vẫn lưu riêng trên thiết bị và chia sẻ thủ công bằng backup. Cần thiết kế lưu trữ, phân quyền, xung đột và quy tắc bảo mật trước khi bật đồng bộ. |
 | P2 | Google/Apple Sign-In | **Đã xử lý phần giao diện gây hiểu nhầm.** App chỉ hiển thị phương thức email/khách; OAuth chưa có vì cần client ID, cấu hình nhà cung cấp và kiểm tra redirect. |
 | P2 | Nhắc lịch & PDF | **Đã có trong app.** Nhắc chuyến đi bằng `AlarmManager`/notification; xuất lịch và tóm tắt chi tiêu bằng PDF. Quyền thông báo phụ thuộc Android/thiết lập người dùng. |
@@ -215,6 +216,8 @@ Phần 3 là lộ trình lập trước đó; một số việc nay đã có tro
 ### README
 
 README đã được đồng bộ số lượng địa điểm theo tệp dữ liệu (10.396) và làm rõ rằng đăng nhập Google/Apple chưa được cung cấp trong giao diện. README mô tả cấu hình backend; khi phát hành, cần thay URL thử nghiệm bằng domain HTTPS và đặt hạn mức/billing cho Google Cloud.
+
+README cũng nêu rõ hiện có 52 ảnh trong APK và phân biệt chúng với ảnh Wikimedia tải/cache theo yêu cầu. API tra cứu metadata/tệp ảnh Wikimedia bị chặn bằng HTTP 403 trong môi trường hiện tại; vì vậy không ghi nhận lượt bổ sung này là đã thêm hàng trăm ảnh offline.
 
 ## PHẦN 6 — KIỂM TRA SAU KHI CẬP NHẬT
 

@@ -577,11 +577,33 @@ final class PlaceFeed {
         intro.setLineSpacing(host.dp(3), 1);
         ExplorePhoto illustration = place.illustration();
         ExplorePhoto credit = illustration == null ? ExplorePhoto.lookup(categoryInfo.cover()) : illustration;
+        TextView[] illustrativeCredit = {null};
+        TextView[] commonsAction = {null};
         if (place.photo == null && credit != null) {
             TextView source = host.button((illustration == null ? "Ảnh minh họa" : "Ảnh")
                     + " · " + credit.author() + " · " + credit.license(), WHITE, BLUE, () -> open(credit.url()));
+            illustrativeCredit[0] = source;
             detail.addView(source);
             if (!place.data.optString("photoUrl").isEmpty()) place.images.add(bitmap -> source.setVisibility(View.GONE));
+        }
+        if (place.photo == null && place.data.optString("photoUrl").isEmpty()) {
+            TextView commons = host.button("Đang kiểm tra ảnh đã lưu…", PALE, BLUE, () -> {});
+            commons.setEnabled(false);
+            commonsAction[0] = commons;
+            commons.setOnClickListener(v -> {
+                commons.setEnabled(false);
+                commons.setText("Đang tìm ảnh…");
+                CommonsPhotoService.find(host, place.title(), place.area(), found -> {
+                    if (!dialog.isShowing()) return;
+                    if (found == null) {
+                        commons.setEnabled(true);
+                        commons.setText("Chưa tìm thấy ảnh phù hợp · Thử lại");
+                    } else showCommonsPhoto(place, cover, commons, illustrativeCredit[0], found);
+                });
+            });
+            detail.addView(commons);
+            host.label(detail, "Ảnh được tìm khi có mạng, kiểm tra giấy phép mở và lưu bộ nhớ đệm trên thiết bị để xem lại.",
+                    12, MUTED, false);
         }
         credits(detail, place.data.optJSONArray("authors"), "displayName", "uri");
         if (place.osm()) osmCredit(detail);
@@ -639,6 +661,17 @@ final class PlaceFeed {
             });
             root.requestApplyInsets();
         }
+        if (commonsAction[0] != null) {
+            CommonsPhotoService.loadCached(host, place.title(), place.area(), cached -> {
+                if (!dialog.isShowing()) return;
+                TextView action = commonsAction[0];
+                if (cached != null) showCommonsPhoto(place, cover, action, illustrativeCredit[0], cached);
+                else {
+                    action.setEnabled(true);
+                    action.setText("Tìm ảnh địa điểm miễn phí");
+                }
+            });
+        }
         new Thread(() -> {
             try {
                 List<Place> allNearby = readOffline(place.area(), "Tất cả", "");
@@ -674,6 +707,34 @@ final class PlaceFeed {
                 // The main place remains available if the local suggestions cannot be loaded.
             }
         }, "travel-nearby-places").start();
+    }
+
+    private void showCommonsPhoto(Place place, FrameLayout cover, TextView action, TextView illustrativeCredit,
+                                  CommonsPhotoService.Photo result) {
+        place.photo = result.bitmap();
+        if (illustrativeCredit != null) illustrativeCredit.setVisibility(View.GONE);
+        for (int i = 0; i < cover.getChildCount(); i++) {
+            View child = cover.getChildAt(i);
+            if (child instanceof FrameLayout frame) {
+                for (int j = 0; j < frame.getChildCount(); j++) {
+                    View image = frame.getChildAt(j);
+                    if (image instanceof ImageView imageView) {
+                        imageView.setImageBitmap(result.bitmap());
+                    } else if (image instanceof TextView badge
+                            && ("Ảnh minh họa".contentEquals(badge.getText()) || "Minh họa".contentEquals(badge.getText()))) {
+                        badge.setVisibility(View.GONE);
+                    }
+                }
+                break;
+            }
+        }
+        String attribution = "Ảnh: " + (result.title().isEmpty() ? place.title() : result.title())
+                + " · " + (result.author().isEmpty() ? "tác giả Wikimedia Commons" : result.author())
+                + " · " + result.license();
+        action.setText(attribution);
+        action.setEnabled(true);
+        action.setOnClickListener(v -> open(result.pageUrl()));
+        action.setBackground(host.round(WHITE, 12));
     }
 
     private void placeControl(FrameLayout cover, TextView button, int gravity) {

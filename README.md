@@ -22,6 +22,8 @@
 > [!TIP]
 > Bạn có thể chạy thử **Khám phá**, lịch trình và chi tiêu với dữ liệu trên thiết bị. Tài khoản email, Google Places và Gemini được cấu hình riêng.
 
+**Ảnh địa điểm:** APK hiện đóng gói 52 ảnh minh họa/địa danh. Với địa điểm chưa có ảnh riêng, mở chi tiết và chọn **Tìm ảnh địa điểm miễn phí** để tìm ảnh Wikimedia Commons khi có mạng. App chỉ nhận giấy phép CC BY, CC BY-SA, CC0 hoặc Public Domain, hiển thị ghi công và cache ảnh trên thiết bị. Đây là tải theo yêu cầu, không phải bộ hàng nghìn ảnh offline.
+
 ## Chạy ứng dụng
 
 **Yêu cầu** gồm Android Studio, Android SDK Platform 35, Gradle JDK 17 hoặc 21 và điện thoại hoặc máy ảo chạy Android 7.0 trở lên.

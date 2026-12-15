@@ -5195,7 +5195,7 @@ public final class MainActivity extends TravelScreen {
         String text = "DỮ LIỆU TRÊN THIẾT BỊ\n"
                 + "Chuyến đi, lịch trình, chi tiêu, hành lý, nhật ký, đánh giá và tùy chọn được lưu cục bộ bằng SQLite/SharedPreferences. Ảnh nhật ký nằm trong bộ nhớ ứng dụng; ảnh bìa tài khoản lưu trên thiết bị. Xuất bản sao lưu JSON có thể đưa nội dung chuyến đi ra tệp do bạn chọn.\n\n"
                 + "DỊCH VỤ BÊN NGOÀI (KHI BẠN DÙNG)\n"
-                + "Đăng nhập email gửi thông tin xác thực đến Firebase Authentication. Tìm kiếm/tra cứu địa điểm có thể gọi Google Places hoặc Google Maps. Trợ lý AI gửi câu hỏi và ngữ cảnh liên quan đến chuyến đi tới máy chủ Travel VN/Gemini nếu dịch vụ được cấu hình. Thời tiết gọi Open-Meteo; bản đồ và tính đường có thể gọi OpenStreetMap/OSRM. Các dịch vụ này chịu chính sách riêng của nhà cung cấp.\n\n"
+                + "Đăng nhập email gửi thông tin xác thực đến Firebase Authentication. Tìm kiếm/tra cứu địa điểm có thể gọi Google Places hoặc Google Maps. Khi bạn bấm tìm ảnh, tên địa điểm và khu vực được gửi tới Wikimedia Commons để tìm ảnh; ảnh, tác giả và giấy phép được tải về và lưu bộ nhớ đệm trên thiết bị. Trợ lý AI gửi câu hỏi và ngữ cảnh liên quan đến chuyến đi tới máy chủ Travel VN/Gemini nếu dịch vụ được cấu hình. Thời tiết gọi Open-Meteo; bản đồ và tính đường có thể gọi OpenStreetMap/OSRM. Các dịch vụ này chịu chính sách riêng của nhà cung cấp.\n\n"
                 + "QUYỀN VỊ TRÍ\n"
                 + "Vị trí chỉ được đọc khi bạn dùng tính năng gần tôi và cấp quyền Android. Tính năng có thể dùng vị trí trên thiết bị để xếp hạng khoảng cách.\n\n"
                 + "ĐIỀU KHOẢN SỬ DỤNG\n"
