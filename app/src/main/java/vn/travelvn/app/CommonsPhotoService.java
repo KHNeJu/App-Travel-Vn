@@ -79,10 +79,6 @@ final class CommonsPhotoService {
         JSONObject response = requestJson(api, 12_000);
         JSONObject pages = response.optJSONObject("query") == null ? null : response.optJSONObject("query").optJSONObject("pages");
         if (pages == null) return null;
-        String target = TravelCatalog.fold(title).toLowerCase(Locale.ROOT);
-        String areaTarget = TravelCatalog.fold(area).toLowerCase(Locale.ROOT);
-        String[] targetWords = target.split("\\s+");
-        String[] areaWords = areaTarget.split("\\s+");
         JSONObject best = null;
         double bestScore = 0;
         for (java.util.Iterator<String> it = pages.keys(); it.hasNext();) {
@@ -94,22 +90,8 @@ final class CommonsPhotoService {
             if (meta == null || !reusable(meta.optJSONObject("LicenseShortName"))) continue;
             String searchable = TravelCatalog.fold(page.optString("title") + " " + plain(meta, "ImageDescription"))
                     .toLowerCase(Locale.ROOT);
-            int relevant = 0, meaningful = 0;
-            for (String word : targetWords) {
-                if (word.length() < 2 || isGeneric(word)) continue;
-                meaningful++;
-                if (containsTerm(searchable, word)) relevant++;
-            }
-            if (meaningful == 0 || relevant == 0) continue;
-            int areaRelevant = 0, areaMeaningful = 0;
-            for (String word : areaWords) {
-                if (word.length() < 2 || isGeneric(word)) continue;
-                areaMeaningful++;
-                if (containsTerm(searchable, word)) areaRelevant++;
-            }
-            double titleScore = (double) relevant / meaningful;
-            double areaScore = areaMeaningful == 0 ? 0 : (double) areaRelevant / areaMeaningful;
-            double score = titleScore * 0.85 + areaScore * 0.15;
+            double score = candidateScore(title, area, searchable);
+            if (score < 0) continue;
             if (score > bestScore) { best = image; bestScore = score; }
         }
         // Avoid attaching a weakly related image to a place just because Commons returned a result.
@@ -140,6 +122,27 @@ final class CommonsPhotoService {
     private static boolean containsTerm(String text, String word) {
         return Pattern.compile("(?<![\\p{L}\\p{N}])" + Pattern.quote(word) + "(?![\\p{L}\\p{N}])")
                 .matcher(text).find();
+    }
+
+    static double candidateScore(String title, String area, String searchable) {
+        String[] titleWords = TravelCatalog.fold(title).toLowerCase(Locale.ROOT).split("\\s+");
+        String[] areaWords = TravelCatalog.fold(area).toLowerCase(Locale.ROOT).split("\\s+");
+        int titleRelevant = 0, titleMeaningful = 0;
+        for (String word : titleWords) {
+            if (word.length() < 2 || isGeneric(word)) continue;
+            titleMeaningful++;
+            if (containsTerm(searchable, word)) titleRelevant++;
+        }
+        if (titleMeaningful == 0 || titleRelevant == 0) return -1;
+        int areaRelevant = 0, areaMeaningful = 0;
+        for (String word : areaWords) {
+            if (word.length() < 2 || isGeneric(word)) continue;
+            areaMeaningful++;
+            if (containsTerm(searchable, word)) areaRelevant++;
+        }
+        double titleScore = (double) titleRelevant / titleMeaningful;
+        double areaScore = areaMeaningful == 0 ? 0 : (double) areaRelevant / areaMeaningful;
+        return titleScore * 0.85 + areaScore * 0.15;
     }
 
     private static boolean reusable(JSONObject license) {
@@ -174,8 +177,8 @@ final class CommonsPhotoService {
                 int status = connection.getResponseCode();
                 if (status == 301 || status == 302 || status == 303 || status == 307 || status == 308) {
                     String location = connection.getHeaderField("Location");
-                    if (location == null || hop == 2) return new byte[0];
-                    uri = uri.resolve(location);
+                    uri = redirectTarget(uri, location, hop);
+                    if (uri == null) return new byte[0];
                     continue;
                 }
                 if (status != 200) return new byte[0];
@@ -192,6 +195,14 @@ final class CommonsPhotoService {
             }
         }
         return new byte[0];
+    }
+
+    static URI redirectTarget(URI current, String location, int hop) {
+        if (location == null || hop >= 2) return null;
+        try {
+            URI target = current.resolve(location);
+            return isAllowedUri(target) ? target : null;
+        } catch (IllegalArgumentException ignored) { return null; }
     }
 
     private static boolean isAllowedUri(URI uri) {
