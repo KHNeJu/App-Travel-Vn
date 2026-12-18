@@ -435,7 +435,7 @@ final class PlaceFeed {
         row.setOnClickListener(v -> details(place));
         panel.addView(row);
         View divider = new View(host);
-        divider.setBackgroundColor(0xFFE0E9F1);
+        divider.setBackgroundColor(MainActivity.BORDER);
         panel.addView(divider, new LinearLayout.LayoutParams(-1, host.dp(1)));
     }
 
@@ -751,7 +751,7 @@ final class PlaceFeed {
     }
 
     private JSONArray reviews(SharedPreferences store, String key) {
-        JSONArray databaseValue = TravelDb.get(host).loadAuxArray(key);
+        JSONArray databaseValue = new TripRepository(host).loadAuxArray(key);
         if (databaseValue != null) return databaseValue;
         try { return new JSONArray(store.getString(key, "[]")); }
         catch (JSONException error) { return new JSONArray(); }
@@ -785,7 +785,7 @@ final class PlaceFeed {
                 input.setError("Chưa lưu được đánh giá");
                 return;
             }
-            TravelDb.get(host).saveAuxArray(key, updated);
+            new TripRepository(host).saveAuxArray(key, updated);
             updateReview(review, store, key, name);
             dialog.dismiss();
         }));
@@ -810,7 +810,7 @@ final class PlaceFeed {
             priceBadge.setTextSize(11);
             priceBadge.setTextColor(0xFF086644);
             priceBadge.setTypeface(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD);
-            priceBadge.setBackground(host.round(0xFFE7F6EC, 10));
+            priceBadge.setBackground(host.round(TravelAppearance.greenTint(host), 10));
             priceBadge.setPadding(host.dp(8), host.dp(4), host.dp(8), host.dp(4));
             top.addView(priceBadge);
             card.addView(top);
@@ -828,7 +828,7 @@ final class PlaceFeed {
         host.space(detail, 6);
         LinearLayout priceInfo = host.column();
         priceInfo.setPadding(host.dp(13), host.dp(10), host.dp(13), host.dp(10));
-        priceInfo.setBackground(host.round(0xFFFFF0E4, 16));
+        priceInfo.setBackground(host.round(TravelAppearance.warmTint(host), 16));
         host.label(priceInfo, "Nhà nghỉ / Homestay:  " + estimate.budgetRange(), 13, INK, true);
         host.label(priceInfo, "Khách sạn 3–4★:  " + estimate.hotelRange(), 13, INK, true);
         host.label(priceInfo, estimate.areaTip(), 12, MUTED, false);

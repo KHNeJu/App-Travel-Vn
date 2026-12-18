@@ -8,6 +8,7 @@ import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.os.Build;
+import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowInsets;
@@ -18,15 +19,27 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 abstract class TravelScreen extends Activity {
-    static final int INK = 0xFF102447, BLUE = 0xFF245AC3, PAGE = 0xFFF4F7FD, PALE = 0xFFE8F0FF,
+    static int INK = 0xFF102447, BLUE = 0xFF245AC3, PAGE = 0xFFF4F7FD, PALE = 0xFFE8F0FF,
             WHITE = Color.WHITE, MUTED = 0xFF52647D;
     LinearLayout body;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        TravelAppearance.applyTheme(this);
+        super.onCreate(savedInstanceState);
+    }
 
     void screen(String title, String subtitle) {
         screen(title, subtitle, PAGE);
     }
 
     void screen(String title, String subtitle, int background) {
+        boolean usePage = background == PAGE || background == MainActivity.PAGE
+                || background == 0xFFF3F8FC || background == 0xFFF4F7FD;
+        boolean useWhite = background == WHITE || background == MainActivity.WHITE || background == Color.WHITE;
+        TravelAppearance.apply(this);
+        if (usePage) background = PAGE;
+        else if (useWhite) background = WHITE;
         LinearLayout root = column();
         root.setBackgroundColor(background);
         root.setFocusableInTouchMode(true);
@@ -98,6 +111,8 @@ abstract class TravelScreen extends Activity {
         edit.setSingleLine(true);
         edit.setInputType(inputType);
         edit.setHint(name);
+        edit.setTextColor(INK);
+        edit.setHintTextColor(MUTED);
         edit.setTextSize(15);
         edit.setPadding(dp(15), dp(8), dp(15), dp(8));
         edit.setMinHeight(dp(50));

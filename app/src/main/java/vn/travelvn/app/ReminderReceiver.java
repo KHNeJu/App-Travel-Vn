@@ -10,7 +10,7 @@ import android.content.Intent;
 import android.os.Build;
 
 /**
- * BroadcastReceiver nhận báo thức từ AlarmManager và hiển thị thông báo nhắc lịch Travel VN.
+ * BroadcastReceiver nhận báo thức từ AlarmManager và phục hồi nhắc lịch sau khi khởi động lại thiết bị.
  */
 public final class ReminderReceiver extends BroadcastReceiver {
     static final String CHANNEL_ID = "travel_vn_reminders";
@@ -21,6 +21,11 @@ public final class ReminderReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(Context context, Intent intent) {
         if (intent == null) return;
+        String action = intent.getAction();
+        if (Intent.ACTION_BOOT_COMPLETED.equals(action) || Intent.ACTION_MY_PACKAGE_REPLACED.equals(action)) {
+            TripReminder.restoreAllAfterBoot(context.getApplicationContext());
+            return;
+        }
         String title = intent.getStringExtra(EXTRA_TITLE);
         String body = intent.getStringExtra(EXTRA_BODY);
         int notifId = intent.getIntExtra(EXTRA_NOTIF_ID, 1001);

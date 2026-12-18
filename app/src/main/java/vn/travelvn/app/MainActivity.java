@@ -65,87 +65,91 @@ import java.util.Locale;
 import java.util.UUID;
 
 public final class MainActivity extends TravelScreen {
-    static final int BLUE = 0xFF265FC4;
-    static final int NAVY = 0xFF102746;
-    static final int MUTED = 0xFF52647E;
-    static final int PAGE = 0xFFF3F8FC;
-    static final int TINT = 0xFFEAF1FF;
-    static final int BORDER = 0xFFE8EDF5;
-    static final int WHITE = Color.WHITE;
-    static final int GREEN = 0xFF086644;
-    static final int RED = 0xFFAA3030;
+    static int BLUE = 0xFF265FC4;
+    static int NAVY = 0xFF102746;
+    static int MUTED = 0xFF52647E;
+    static int PAGE = 0xFFF3F8FC;
+    static int TINT = 0xFFEAF1FF;
+    static int BORDER = 0xFFE8EDF5;
+    static int WHITE = Color.WHITE;
+    static int GREEN = 0xFF086644;
+    static int RED = 0xFFAA3030;
     private static final String[] TABS = {"Trang chủ", "Khám phá", "Kỷ niệm", "Menu"};
     private static final String[] EXPLORE_FILTERS = {"Tất cả", "Cẩm nang", "Chỗ ở", "Tham quan", "Ăn uống",
             "Biển", "Thiên nhiên", "Cà phê", "Lịch sử", "Giải trí", "Mua sắm"};
-    private static final int HOME = 0, EXPLORE = 1, MEMORIES = 2, MENU = 3, TRIPS = 4, CALENDAR = 5;
-    private static final int PLAN = 0, TRIP_EXPLORE = 1, GUIDE = 2, MONEY = 3, JOURNAL = 4;
+    static final int HOME = 0, EXPLORE = 1, MEMORIES = 2, MENU = 3, TRIPS = 4, CALENDAR = 5;
+    static final int PLAN = 0, TRIP_EXPLORE = 1, GUIDE = 2, MONEY = 3, JOURNAL = 4;
     private static final int ACCOUNT_REQUEST = 42;
-    private static final int ROUTE_REQUEST = 43;
-    private static final int JOURNAL_PHOTO_REQUEST = 44;
+    static final int ROUTE_REQUEST = 43;
+    static final int JOURNAL_PHOTO_REQUEST = 44;
     private static final int EXPORT_BACKUP_REQUEST = 45;
     private static final int IMPORT_BACKUP_REQUEST = 46;
     private static final int EXPORT_PDF_REQUEST = 47;
     private static final int LOCATION_PERMISSION_REQUEST = 48;
     private static final int NOTIFICATION_PERMISSION_REQUEST = 49;
-    private static final LruCache<String, Bitmap> JOURNAL_PHOTOS = new LruCache<>(8 * 1024 * 1024) {
+    static final LruCache<String, Bitmap> JOURNAL_PHOTOS = new LruCache<>(8 * 1024 * 1024) {
         @Override protected int sizeOf(String key, Bitmap photo) { return photo.getAllocationByteCount(); }
     };
     private static final int[] NAV_ICONS = {0, 2, 8, 9};
     private static final String[] SECTIONS = {"Kế hoạch", "Khám phá", "Cẩm nang", "Chi tiêu", "Nhật ký"};
     static final String[] DESTINATIONS = {"Phú Quốc", "Nha Trang", "Huế", "Sa Pa", "Quy Nhơn", "Đà Lạt", "Hội An", "Phú Yên", "Mũi Né", "Ninh Bình", "Đà Nẵng"};
     private static final String[] PEOPLE = {"Bạn", "Linh", "An", "Huy", "Mai"};
-    private static final String[] PACKING = {"Giấy tờ tùy thân", "Sạc điện thoại", "Đồ vệ sinh cá nhân", "Áo khoác nhẹ", "Giày đi bộ", "Thuốc cá nhân"};
-    private static final String[] DAY_NAMES = {"Cố đô & Tràng An", "Bái Đính & Thung Nham", "Tam Cốc thong thả"};
-    private static final String[][] PLACES = {
+    static final String[] PACKING = {"Giấy tờ tùy thân", "Sạc điện thoại", "Đồ vệ sinh cá nhân", "Áo khoác nhẹ", "Giày đi bộ", "Thuốc cá nhân"};
+    static final String[] DAY_NAMES = {"Cố đô & Tràng An", "Bái Đính & Thung Nham", "Tam Cốc thong thả"};
+    static final String[][] PLACES = {
         {"08:00   Cố đô Hoa Lư", "10:30   Tràng An", "15:30   Hang Múa"},
         {"08:30   Chùa Bái Đính", "12:00   Cơm cháy dê núi", "14:00   Vườn chim Thung Nham"},
         {"07:30   Đạp xe Tam Cốc", "10:00   Bến thuyền Tam Cốc", "13:30   Cà phê ngắm núi"}
     };
 
-    private static final Trip SAMPLE = new Trip("", "Ninh Bình cuối tuần", "Ninh Bình", 3, 5, 10_000_000, "", 0,
+    static final Trip SAMPLE = new Trip("", "Ninh Bình cuối tuần", "Ninh Bình", 3, 5, 10_000_000, "", 0,
             java.util.Collections.emptyList(), false);
 
-    private static final String[] EXPENSE_CATEGORIES = {"Ăn uống", "Chỗ ở", "Di chuyển", "Vé tham quan", "Mua sắm", "Khác"};
-    private static final int[] EXPENSE_CAT_COLORS = {0xFFE07A2F, 0xFF265FC4, 0xFF086644, 0xFF7B4EC2, 0xFFC23B6E, 0xFF52647E};
-    private record Trip(String id, String title, String destination, int days, int people, long budget,
+    static final String[] EXPENSE_CATEGORIES = {"Ăn uống", "Chỗ ở", "Di chuyển", "Vé tham quan", "Mua sắm", "Khác"};
+    static final int[] EXPENSE_CAT_COLORS = {0xFFE07A2F, 0xFF265FC4, 0xFF086644, 0xFF7B4EC2, 0xFFC23B6E, 0xFF52647E};
+    record Trip(String id, String title, String destination, int days, int people, long budget,
                         String interests, long startAt, List<String> stops, boolean manual) implements TripRepository.TripValues {}
-    private record Expense(int storageIndex, String name, int payer, long amount, int participants, String category) {}
-    private record PackingItem(String name, boolean checked) {}
-    private record JournalEntry(int storageIndex, String text, long at, String photo) {}
+    record Expense(int storageIndex, String name, int payer, long amount, int participants, String category) {}
+    record PackingItem(String name, boolean checked) {}
+    record JournalEntry(int storageIndex, String text, long at, String photo) {}
 
-    private final List<Expense> expenses = new ArrayList<>();
-    private final List<Trip> trips = new ArrayList<>();
+    final List<Trip> trips = new ArrayList<>();
     private final NumberFormat numbers = NumberFormat.getIntegerInstance(Locale.forLanguageTag("vi-VN"));
     SharedPreferences storage;
-    private TripRepository tripRepository;
+    TripRepository tripRepository;
     LinearLayout root;
     LinearLayout content;
-    private int tab;
-    private int day;
-    private int section;
-    private Trip trip;
+    int tab;
+    int day;
+    int section;
+    Trip trip;
     private boolean openingRoute;
     private String discoverFilter = "Tất cả";
-    private String expenseFilter = "Tất cả";
     private String exploreCity = "";
     private int exploreCategory;
     private String exploreQuery = "";
-    private String documentKey;
+    String documentKey;
     private String pendingExportTripId = "";
-    private String pendingJournalKey = "";
-    private int pendingJournalIndex = -1;
-    private String pendingJournalText = "";
-    private String pendingJournalPhoto = "";
-    private String pendingJournalTempPhoto = "";
+    String pendingJournalKey = "";
+    int pendingJournalIndex = -1;
+    String pendingJournalText = "";
+    String pendingJournalPhoto = "";
+    String pendingJournalTempPhoto = "";
     final TripWizardController wizard = new TripWizardController();
     private final TripWizardSection wizardSection = new TripWizardSection(this);
+    private final PlaceDetailExpander placeDetailExpander = new PlaceDetailExpander(this);
+    private final ExpenseSection expenseSection = new ExpenseSection(this);
+    private final ItinerarySection itinerarySection = new ItinerarySection(this);
+    private final JournalAndPackingSection journalAndPackingSection = new JournalAndPackingSection(this);
     private Trip pendingPdfTrip;
     private Runnable pendingLocationAction;
     private Runnable pendingNotificationAction;
 
     @Override
     protected void onCreate(Bundle state) {
+        TravelAppearance.applyTheme(this);
         super.onCreate(state);
+        TravelAppearance.apply(this);
         storage = getSharedPreferences("travel-vn", MODE_PRIVATE);
         tripRepository = new TripRepository(this);
         tripRepository.migrateLegacyData(storage);
@@ -208,8 +212,15 @@ public final class MainActivity extends TravelScreen {
             broadcastReceiver = new TravelNetworkReceiver(new TravelNetworkReceiver.Listener() {
                 @Override
                 public void onNetworkStatusChanged(boolean connected) {
-                    notifyUser(connected ? "🟢 Đã kết nối mạng. Travel VN sẵn sàng."
-                            : "🌐 Bạn đang ngoại tuyến. Dùng dữ liệu cẩm nang trên máy.");
+                    if (connected) {
+                        int pending = tripRepository != null ? tripRepository.countPendingSyncQueue() : 0;
+                        notifyUser(pending > 0
+                                ? "🟢 Đã kết nối lại mạng · Có " + pending + " thay đổi chờ đồng bộ."
+                                : "🟢 Đã kết nối mạng. Travel VN sẵn sàng.");
+                        if (pending > 0 && wizard.step < 0) showTab(tab);
+                    } else {
+                        notifyUser("🌐 Bạn đang ngoại tuyến. Thay đổi sẽ được lưu vào hàng đợi SQLite.");
+                    }
                 }
 
                 @Override
@@ -239,7 +250,7 @@ public final class MainActivity extends TravelScreen {
         handlePlaceIntent(intent);
     }
 
-    private void reloadTrips() {
+    void reloadTrips() {
         trips.clear();
         trips.add(SAMPLE);
         for (TravelDb.TripRow row : tripRepository.loadTrips()) {
@@ -317,7 +328,7 @@ public final class MainActivity extends TravelScreen {
         }
     }
 
-    private PlaceIndex.Coords customStopCoords(String tripId, String placeTitle) {
+    PlaceIndex.Coords customStopCoords(String tripId, String placeTitle) {
         try {
             JSONObject map = new JSONObject(storage.getString("coords:" + tripId, "{}"));
             JSONArray pair = map.optJSONArray(TravelCatalog.fold(placeTitle));
@@ -369,20 +380,20 @@ public final class MainActivity extends TravelScreen {
         showTab(selected);
     }
 
-    private void openTrip(Trip selected, int selectedSection) {
+    void openTrip(Trip selected, int selectedSection) {
         openTrip(selected, selectedSection, 0);
     }
 
-    private void openTrip(Trip selected, int selectedSection, int selectedDay) {
+    void openTrip(Trip selected, int selectedSection, int selectedDay) {
         trip = selected;
         section = selectedSection;
         day = Math.max(0, Math.min(selectedDay, Math.max(0, selected.days() - 1)));
         discoverFilter = "Tất cả";
-        expenseFilter = "Tất cả";
+        expenseSection.resetFilter();
         showTab(TRIPS);
     }
 
-    private void showTab(int selected) {
+    void showTab(int selected) {
         tab = selected;
         root.removeAllViews();
         ScrollView scroll = new ScrollView(this);
@@ -673,12 +684,12 @@ public final class MainActivity extends TravelScreen {
         line(content, lodging.isEmpty() ? "Đêm nay chưa lưu chỗ ở" : "Chỗ ở đêm nay", 21, NAVY, true);
         line(content, dateText(addDays(item.startAt(), today), "d/M") + " · " + item.people() + " người", 13, MUTED, false);
         gap(content, 8);
-        LinearLayout stay = card(content, 0xFFFFF0E4);
+        LinearLayout stay = card(content, TravelAppearance.warmTint(this));
         line(stay, lodging.isEmpty() ? "Tìm chỗ ở tại " + item.destination() : lodging, 17, NAVY, true);
         stay.addView(action("Xem chỗ ở trên Google Maps", WHITE, BLUE,
                 () -> openMaps(lodging.isEmpty() ? "khách sạn và homestay " + item.destination() : lodging + " " + item.destination())));
         stay.addView(action(lodging.isEmpty() ? "Đã đặt rồi? Thêm vào chuyến" : "Sửa chỗ ở",
-                0xFFFFF0E4, BLUE, () -> editLodging(key, lodging)));
+                TravelAppearance.warmTint(this), BLUE, () -> editLodging(key, lodging)));
     }
 
     private void editLodging(String key, String lodging) {
@@ -831,7 +842,7 @@ public final class MainActivity extends TravelScreen {
         content.addView(title);
         for (int index = trips.size() - 1; index >= Math.max(1, trips.size() - 2); index--) {
             Trip item = trips.get(index);
-            LinearLayout panel = card(content, 0xFFFFF0E4);
+            LinearLayout panel = card(content, TravelAppearance.warmTint(this));
             LinearLayout entry = row();
             entry.setGravity(Gravity.CENTER_VERTICAL);
             ExplorePhoto cover = destinationPhoto(item.destination());
@@ -850,7 +861,7 @@ public final class MainActivity extends TravelScreen {
             String dates = tripDates(item);
             line(text, (dates.isEmpty() ? item.days() + " ngày" : dates) + " · " + item.people() + " người", 13, MUTED, false);
             panel.addView(entry);
-            panel.addView(action("Xem chuyến đi  ›", 0xFFFFF0E4, BLUE, () -> openTrip(item, PLAN)));
+            panel.addView(action("Xem chuyến đi  ›", TravelAppearance.warmTint(this), BLUE, () -> openTrip(item, PLAN)));
         }
     }
 
@@ -860,20 +871,77 @@ public final class MainActivity extends TravelScreen {
         topBar.setGravity(Gravity.CENTER_VERTICAL);
         TextView back = action("‹  Chuyến đi", PAGE, BLUE, () -> navigate(TRIPS));
         back.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+        back.setMaxLines(1);
+        back.setEllipsize(TextUtils.TruncateAt.END);
         topBar.addView(back, new LinearLayout.LayoutParams(0, -2, 1));
         TextView shareBtn = action("Chia sẻ", PAGE, BLUE, () -> shareTrip(selectedTrip));
-        shareBtn.setPadding(dp(10), dp(6), dp(10), dp(6));
+        shareBtn.setPadding(dp(8), dp(6), dp(8), dp(6));
+        shareBtn.setTextSize(12);
         topBar.addView(shareBtn, new LinearLayout.LayoutParams(-2, -2));
         if (!selectedTrip.id().isEmpty()) {
             TextView editBtn = action("Sửa", PAGE, NAVY, () -> editTrip(selectedTrip));
-            editBtn.setPadding(dp(10), dp(6), dp(10), dp(6));
+            editBtn.setPadding(dp(8), dp(6), dp(8), dp(6));
+            editBtn.setTextSize(12);
             topBar.addView(editBtn, new LinearLayout.LayoutParams(-2, -2));
             TextView deleteBtn = action("Xóa", PAGE, RED, () -> deleteTrip(selectedTrip));
-            deleteBtn.setPadding(dp(10), dp(6), dp(10), dp(6));
+            deleteBtn.setPadding(dp(8), dp(6), dp(8), dp(6));
+            deleteBtn.setTextSize(12);
             topBar.addView(deleteBtn, new LinearLayout.LayoutParams(-2, -2));
         }
         content.addView(topBar);
         tripCard(selectedTrip);
+        if (!selectedTrip.id().isEmpty()) {
+            TravelDb.SyncMetaRow syncMeta = tripRepository.loadSyncMeta(selectedTrip.id());
+            LinearLayout syncBar = row();
+            syncBar.setGravity(Gravity.CENTER_VERTICAL);
+            syncBar.setBackground(rounded(TINT, 14));
+            syncBar.setPadding(dp(12), dp(8), dp(10), dp(8));
+            String statusLabel;
+            int statusColor = NAVY;
+            if (syncMeta != null && "conflict".equals(syncMeta.syncState())) {
+                statusLabel = "⚠️ Xung đột phiên bản · Cần đồng bộ";
+                statusColor = RED;
+            } else if (syncMeta != null && !syncMeta.cloudId().isEmpty()) {
+                statusLabel = "☁️ Đã đồng bộ (v" + syncMeta.version() + ")"
+                        + (syncMeta.inviteCode().isEmpty() ? "" : " · Mã: " + syncMeta.inviteCode());
+                statusColor = GREEN;
+            } else if (TravelCloud.available(this)) {
+                statusLabel = "☁️ Chưa đồng bộ lên nhóm";
+            } else {
+                statusLabel = "📡 " + getString(R.string.status_offline_saved);
+                statusColor = MUTED;
+            }
+            TextView statusText = line(syncBar, statusLabel, 12, statusColor, true);
+            statusText.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
+            int pendingQueue = tripRepository.countPendingSyncQueue();
+            if (pendingQueue > 0) {
+                TextView queueBtn = action("⏳ " + pendingQueue, WHITE, NAVY, () ->
+                        TripGroupDialog.showSyncQueueDialog(this, () -> {
+                            reloadTrips();
+                            for (Trip t : trips) if (t.id().equals(selectedTrip.id())) trip = t;
+                            showTab(TRIPS);
+                        }));
+                queueBtn.setMinHeight(dp(34));
+                queueBtn.setTextSize(12);
+                queueBtn.setPadding(dp(8), dp(4), dp(8), dp(4));
+                LinearLayout.LayoutParams qLp = new LinearLayout.LayoutParams(-2, -2);
+                qLp.setMarginEnd(dp(6));
+                syncBar.addView(queueBtn, qLp);
+            }
+            TextView syncBtn = action(getString(R.string.action_sync_now), WHITE, BLUE, () ->
+                    TripGroupDialog.syncTripNow(this, selectedTrip, 0, () -> {
+                        reloadTrips();
+                        for (Trip t : trips) if (t.id().equals(selectedTrip.id())) trip = t;
+                        showTab(TRIPS);
+                    }));
+            syncBtn.setMinHeight(dp(34));
+            syncBtn.setTextSize(12);
+            syncBtn.setPadding(dp(10), dp(4), dp(10), dp(4));
+            syncBar.addView(syncBtn, new LinearLayout.LayoutParams(-2, -2));
+            LinearLayout.LayoutParams syncParams = new LinearLayout.LayoutParams(-1, -2);
+            syncParams.bottomMargin = dp(10);
+            content.addView(syncBar, syncParams);
+        }
         chipRow(new String[]{"Hành lý " + packedCount(selectedTrip) + "/" + packingTotal(selectedTrip), "Tài liệu", "Thành viên", "🔔 Nhắc lịch"}, -1, index -> {
             switch (index) {
                 case 0 -> packing(selectedTrip);
@@ -899,296 +967,11 @@ public final class MainActivity extends TravelScreen {
         gap(content, 44);
     }
 
-    private void itinerary() {
-        Trip currentTrip = trip;
-        int currentDay = day;
-        line(content, "Lịch trình theo ngày", 20, NAVY, true);
-        gap(content, 8);
-        LinearLayout topActions = row();
-        topActions.addView(action("⌖  Lộ trình", NAVY, WHITE, this::openRoute), new LinearLayout.LayoutParams(0, -2, 1));
-        TextView autoBtn = action("⚡ Gợi ý ngày " + (currentDay + 1), TINT, BLUE, () -> autoFillDay(currentTrip, currentDay));
-        LinearLayout.LayoutParams autoLp = new LinearLayout.LayoutParams(0, -2, 1);
-        autoLp.setMarginStart(dp(8));
-        topActions.addView(autoBtn, autoLp);
-        content.addView(topActions);
-        gap(content, 8);
-        HorizontalScrollView dates = new HorizontalScrollView(this);
-        dates.setHorizontalScrollBarEnabled(false);
-        LinearLayout days = row();
-        for (int i = 0; i < currentTrip.days(); i++) {
-            int index = i;
-            int stopCount = activities(currentTrip, i).size();
-            String label = "Ngày " + (i + 1) + (stopCount > 0 ? " (" + stopCount + ")" : "");
-            TextView item = action(label, i == currentDay ? BLUE : TINT, i == currentDay ? WHITE : BLUE, () -> {
-                day = index;
-                showTab(TRIPS);
-            });
-            item.setSelected(i == currentDay);
-            item.setPadding(dp(12), dp(6), dp(12), dp(6));
-            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-2, -2);
-            params.setMarginEnd(dp(8));
-            days.addView(item, params);
-        }
-        dates.addView(days);
-        content.addView(dates);
-        dates.post(() -> dates.scrollTo(Math.max(0, currentDay - 1) * dp(92), 0));
-        gap(content, 14);
-        String date = currentTrip.id().isEmpty() ? (12 + currentDay) + " Th12"
-                : currentTrip.startAt() == 0 ? "" : dateText(addDays(currentTrip.startAt(), currentDay), "d MMM");
+    private void itinerary() { itinerarySection.showItinerary(); }
 
-        List<String> items = activities(currentTrip, currentDay);
-        java.util.Set<String> doneSet = loadDoneStops(currentTrip, currentDay);
-        int completedCount = 0;
-        for (String val : items) {
-            if (doneSet.contains(TravelCatalog.fold(ItineraryPlanner.title(val)))) completedCount++;
-        }
+    private void openRoute() { itinerarySection.openRoute(); }
 
-        LinearLayout dayHeaderRow = row();
-        dayHeaderRow.setGravity(Gravity.CENTER_VERTICAL);
-        LinearLayout dayTitleCol = column();
-        line(dayTitleCol, "NGÀY " + (currentDay + 1) + (date.isEmpty() ? "" : " · " + date), 11, BLUE, true);
-        line(dayTitleCol, dayTitle(currentTrip, currentDay), 17, NAVY, true);
-        dayHeaderRow.addView(dayTitleCol, new LinearLayout.LayoutParams(0, -2, 1));
-        TextView donePill = new TextView(this);
-        donePill.setText("✓ " + completedCount + "/" + items.size());
-        donePill.setTextSize(12);
-        donePill.setTextColor(completedCount == items.size() && !items.isEmpty() ? WHITE : GREEN);
-        donePill.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        donePill.setBackground(rounded(completedCount == items.size() && !items.isEmpty() ? GREEN : 0xFFE7F6EC, 14));
-        donePill.setPadding(dp(10), dp(4), dp(10), dp(4));
-        if (!items.isEmpty()) dayHeaderRow.addView(donePill);
-        content.addView(dayHeaderRow);
-        gap(content, 8);
-
-        // Live weather card for this trip day (Open-Meteo, SQLite cached 3h)
-        LinearLayout weatherBanner = row();
-        weatherBanner.setGravity(Gravity.CENTER_VERTICAL);
-        weatherBanner.setPadding(dp(12), dp(9), dp(12), dp(9));
-        GradientDrawable wBg = rounded(0xFFEFF6FF, 14);
-        wBg.setStroke(dp(1), BORDER);
-        weatherBanner.setBackground(wBg);
-        weatherBanner.setVisibility(View.GONE);
-        LinearLayout.LayoutParams wLp = new LinearLayout.LayoutParams(-1, -2);
-        wLp.bottomMargin = dp(10);
-        content.addView(weatherBanner, wLp);
-        long dayDateMs = currentTrip.startAt() > 0 ? addDays(currentTrip.startAt(), currentDay) : System.currentTimeMillis();
-        new Thread(() -> {
-            PlaceIndex.Coords c = PlaceIndex.areaCenter(getApplicationContext(), currentTrip.destination());
-            if (c == null) return;
-            WeatherService.DayForecast fc = WeatherService.fetchForDate(
-                    getApplicationContext(), currentTrip.destination(), c.lat(), c.lon(), dayDateMs);
-            if (fc == null) return;
-            runOnUiThread(() -> {
-                if (isFinishing() || isDestroyed() || !weatherBanner.isAttachedToWindow()) return;
-                weatherBanner.removeAllViews();
-                LinearLayout wCol = column();
-                String dateTag = fc.currentConditions() ? "Hiện tại tại " + currentTrip.destination()
-                        : (fc.exactDate() ? "Dự báo ngày này" : "Dự báo hôm nay tại " + currentTrip.destination());
-                line(wCol, fc.emoji() + " " + dateTag + ": " + fc.label() + " · " + fc.tempMin() + "–" + fc.tempMax() + "°C"
-                        + (fc.rainChance() > 0 ? " · Mưa " + fc.rainChance() + "%" : ""), 13, NAVY, true);
-                line(wCol, fc.tip(), 12, MUTED, false);
-                weatherBanner.addView(wCol, new LinearLayout.LayoutParams(0, -2, 1));
-                weatherBanner.setVisibility(View.VISIBLE);
-            });
-        }, "travel-day-weather").start();
-
-        if (items.isEmpty()) {
-            LinearLayout empty = card(content, WHITE);
-            line(empty, "Chưa có hoạt động cho ngày này.", 14, MUTED, false);
-            gap(empty, 6);
-            empty.addView(action("⚡ Tự động gợi ý điểm tham quan & ăn uống", TINT, BLUE, () -> autoFillDay(currentTrip, currentDay)));
-        }
-        for (int i = 0; i < items.size(); i++) {
-            int itemIndex = i;
-            String value = items.get(i);
-            String time = ItineraryPlanner.time(value);
-            String title = ItineraryPlanner.title(value);
-            String folded = TravelCatalog.fold(title);
-            boolean isDone = doneSet.contains(folded);
-
-            LinearLayout entry = card(content, isDone ? 0xFFF7FAF8 : WHITE);
-            LinearLayout topRow = row();
-            topRow.setGravity(Gravity.CENTER_VERTICAL);
-            TextView meta = line(topRow, (i + 1) + "  ·  " + time, 12, isDone ? GREEN : BLUE, true);
-            meta.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
-            TextView mapBtn = new TextView(this);
-            mapBtn.setText("🗺️ Maps");
-            mapBtn.setTextSize(11);
-            mapBtn.setTextColor(BLUE);
-            mapBtn.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-            mapBtn.setBackground(rounded(TINT, 12));
-            mapBtn.setPadding(dp(8), dp(3), dp(8), dp(3));
-            mapBtn.setOnClickListener(v -> openMaps(title + " " + currentTrip.destination()));
-            topRow.addView(mapBtn);
-            TextView editHint = new TextView(this);
-            editHint.setText("Sửa ›");
-            editHint.setTextSize(12);
-            editHint.setTextColor(MUTED);
-            editHint.setPadding(dp(10), dp(3), 0, dp(3));
-            editHint.setOnClickListener(v -> editActivity(itemIndex));
-            topRow.addView(editHint);
-            entry.addView(topRow);
-
-            CheckBox check = new CheckBox(this);
-            check.setText(title);
-            check.setTextSize(15);
-            check.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-            check.setTextColor(isDone ? MUTED : NAVY);
-            check.setChecked(isDone);
-            if (isDone) check.setPaintFlags(check.getPaintFlags() | android.graphics.Paint.STRIKE_THRU_TEXT_FLAG);
-            check.setOnCheckedChangeListener((btn, checked) -> {
-                if (checked) doneSet.add(folded);
-                else doneSet.remove(folded);
-                saveDoneStops(currentTrip, currentDay, doneSet);
-                check.setTextColor(checked ? MUTED : NAVY);
-                if (checked) check.setPaintFlags(check.getPaintFlags() | android.graphics.Paint.STRIKE_THRU_TEXT_FLAG);
-                else check.setPaintFlags(check.getPaintFlags() & ~android.graphics.Paint.STRIKE_THRU_TEXT_FLAG);
-                int nowDone = 0;
-                for (String s : items) if (doneSet.contains(TravelCatalog.fold(ItineraryPlanner.title(s)))) nowDone++;
-                donePill.setText("✓ " + nowDone + "/" + items.size());
-                boolean allDone = nowDone == items.size() && !items.isEmpty();
-                donePill.setBackground(rounded(allDone ? GREEN : 0xFFE7F6EC, 14));
-                donePill.setTextColor(allDone ? WHITE : GREEN);
-            });
-            entry.addView(check);
-            entry.setFocusable(true);
-            entry.setOnClickListener(view -> editActivity(itemIndex));
-        }
-        content.addView(action("+  Thêm hoạt động", TINT, BLUE, () -> editActivity(-1)));
-    }
-
-    private String doneKey(Trip item, int dayIndex) {
-        return "done:" + item.id() + ":" + dayIndex;
-    }
-
-    private java.util.Set<String> loadDoneStops(Trip item, int dayIndex) {
-        return TravelDb.get(this).loadDoneStops(item.id(), dayIndex);
-    }
-
-    private void saveDoneStops(Trip item, int dayIndex, java.util.Set<String> doneSet) {
-        TravelDb.get(this).saveDoneStops(item.id(), dayIndex, doneSet);
-        JSONArray arr = new JSONArray();
-        for (String v : doneSet) arr.put(v);
-        writeArray(doneKey(item, dayIndex), arr);
-    }
-
-    private void autoFillDay(Trip currentTrip, int targetDay) {
-        if (currentTrip == null) return;
-        java.util.Set<String> alreadyPlanned = new java.util.HashSet<>();
-        for (int d = 0; d < currentTrip.days(); d++) {
-            for (String act : activities(currentTrip, d)) {
-                alreadyPlanned.add(TravelCatalog.fold(ItineraryPlanner.title(act)));
-            }
-        }
-        notifyUser("Đang tạo gợi ý lịch trình cho Ngày " + (targetDay + 1) + "…");
-        new Thread(() -> {
-            List<PlaceIndex.Entry> sights = new ArrayList<>();
-            List<PlaceIndex.Entry> foods = new ArrayList<>();
-            List<PlaceIndex.Entry> cafes = new ArrayList<>();
-            try {
-                for (PlaceIndex.Entry e : PlaceIndex.search(getApplicationContext(), currentTrip.destination(), "Tham quan", "")) {
-                    if (!alreadyPlanned.contains(e.foldedTitle())) sights.add(e);
-                }
-                for (PlaceIndex.Entry e : PlaceIndex.search(getApplicationContext(), currentTrip.destination(), "Ăn uống", "")) {
-                    if (!alreadyPlanned.contains(e.foldedTitle())) foods.add(e);
-                }
-                for (PlaceIndex.Entry e : PlaceIndex.search(getApplicationContext(), currentTrip.destination(), "Cà phê", "")) {
-                    if (!alreadyPlanned.contains(e.foldedTitle())) cafes.add(e);
-                }
-            } catch (Exception ignored) {
-                // Fall back to RegionalGuide specialties below.
-            }
-            List<String> specialties = new ArrayList<>();
-            for (RegionalGuide.Specialty specialty : RegionalGuide.forArea(currentTrip.destination()).specialties()) {
-                specialties.add(specialty.name());
-            }
-            ItineraryPlanner.Plan plan = ItineraryPlanner.suggest(sights, foods, cafes, alreadyPlanned, specialties);
-            List<String> proposed = plan.activities();
-            List<PlaceIndex.Entry> coordsToSave = plan.coordinateEntries();
-            runOnUiThread(() -> {
-                if (isFinishing() || isDestroyed() || trip == null || !trip.id().equals(currentTrip.id())) return;
-                if (proposed.isEmpty()) {
-                    notifyUser("Chưa tìm thêm được điểm gợi ý mới tại " + currentTrip.destination() + ".");
-                    return;
-                }
-                List<String> existing = activities(currentTrip, targetDay);
-                String preview = TextUtils.join("\n", proposed);
-                new AlertDialog.Builder(this)
-                        .setTitle("Gợi ý cho Ngày " + (targetDay + 1))
-                        .setMessage(preview)
-                        .setNegativeButton("Hủy", null)
-                        .setPositiveButton(existing.isEmpty() ? "Áp dụng lịch này" : "Thêm vào ngày " + (targetDay + 1), (d, w) -> {
-                            List<String> merged = new ArrayList<>(existing);
-                            for (String item : proposed) {
-                                String t = TravelCatalog.fold(ItineraryPlanner.title(item));
-                                boolean dup = merged.stream().anyMatch(x -> TravelCatalog.fold(ItineraryPlanner.title(x)).equals(t));
-                                if (!dup) merged.add(item);
-                            }
-                            merged.sort(String::compareTo);
-                            TravelDb.get(this).saveActivities(currentTrip.id(), targetDay, merged);
-                            if (writeArray(activityKey(currentTrip, targetDay), new JSONArray(merged))) {
-                                for (PlaceIndex.Entry e : coordsToSave) {
-                                    if (e.hasLocation()) saveStopCoords(currentTrip.id(), e.title(), e.lat(), e.lon());
-                                }
-                                notifyUser("Đã thêm " + proposed.size() + " gợi ý vào Ngày " + (targetDay + 1) + ".");
-                                openTripDay();
-                            }
-                        }).show();
-            });
-        }, "travel-autofill-day").start();
-    }
-
-    private void openRoute() {
-        Trip selected = trip;
-        if (selected == null || openingRoute) return;
-        openingRoute = true;
-        int selectedDay = day;
-        List<List<String>> dayPlans = new ArrayList<>();
-        for (int d = 0; d < selected.days(); d++) dayPlans.add(activities(selected, d));
-        String[] memberNames = people();
-        new Thread(() -> {
-            try {
-                JSONArray itinerary = new JSONArray();
-                for (List<String> plan : dayPlans) {
-                    JSONArray stops = new JSONArray();
-                    for (String activity : plan) {
-                        String title = ItineraryPlanner.title(activity);
-                        JSONObject stop = new JSONObject().put("time", ItineraryPlanner.time(activity)).put("name", title);
-                        PlaceIndex.Coords coords = customStopCoords(selected.id(), title);
-                        if (coords == null) coords = PlaceIndex.lookup(this, selected.destination(), title);
-                        if (coords != null) stop.put("lat", coords.lat()).put("lon", coords.lon());
-                        stops.put(stop);
-                    }
-                    itinerary.put(stops);
-                }
-                PlaceIndex.Coords center = PlaceIndex.areaCenter(this, selected.destination());
-                JSONArray memberList = new JSONArray();
-                for (String m : memberNames) memberList.put(m);
-                Intent intent = new Intent(this, RouteActivity.class)
-                        .putExtra("title", selected.title())
-                        .putExtra("destination", selected.destination())
-                        .putExtra("day", selectedDay)
-                        .putExtra("days", itinerary.toString())
-                        .putExtra("people", selected.people())
-                        .putExtra("tripId", selected.id())
-                        .putExtra("members", memberList.toString());
-                if (center != null) {
-                    intent.putExtra("centerLat", center.lat()).putExtra("centerLon", center.lon());
-                }
-                runOnUiThread(() -> {
-                    openingRoute = false;
-                    if (!isFinishing() && !isDestroyed()) startActivityForResult(intent, ROUTE_REQUEST);
-                });
-            } catch (JSONException error) {
-                runOnUiThread(() -> {
-                    openingRoute = false;
-                    if (!isFinishing() && !isDestroyed()) notifyUser("Chưa mở được lộ trình.");
-                });
-            }
-        }, "travel-open-route").start();
-    }
-
-    private void createTrip() {
+    void createTrip() {
         createTrip("");
     }
 
@@ -1239,9 +1022,19 @@ public final class MainActivity extends TravelScreen {
 
     private boolean saveTrip(Trip draft) {
         trips.add(draft);
-        if (persistTrips()) return true;
+        if (persistTrips()) {
+            tripMembers(draft);
+            enqueuePendingSync(draft, "Tạo chuyến đi: " + draft.title());
+            return true;
+        }
         trips.remove(trips.size() - 1);
         return false;
+    }
+
+    void enqueuePendingSync(Trip item, String summary) {
+        if (item == null || item.id().isEmpty() || tripRepository == null) return;
+        tripRepository.enqueueSyncChange(item.id(), "upsert_trip",
+                summary == null || summary.isEmpty() ? item.title() : summary, "{}");
     }
 
     private boolean persistTrips() {
@@ -1257,15 +1050,7 @@ public final class MainActivity extends TravelScreen {
     }
 
     private int minRequiredPeople(Trip item) {
-        int min = 1;
-        JSONArray saved = savedArray(item.id().isEmpty() ? "expenses" : "expenses:" + item.id());
-        for (int i = 0; i < saved.length(); i++) {
-            JSONObject obj = saved.optJSONObject(i);
-            if (obj == null) continue;
-            int payer = obj.optInt("payer", -1);
-            if (payer + 1 > min) min = payer + 1;
-        }
-        return min;
+        return tripRepository.minRequiredPeople(item.id());
     }
 
     private void editTrip(Trip item) {
@@ -1351,6 +1136,13 @@ public final class MainActivity extends TravelScreen {
                 trip = updated;
                 day = Math.min(day, updated.days() - 1);
             }
+            if (updated.startAt() != item.startAt()) {
+                int missingPack = Math.max(0, packingTotal(updated) - packedCount(updated));
+                TripReminder.rescheduleOnDateChange(this, updated.id(), updated.title(),
+                        updated.destination(), updated.startAt(), missingPack);
+            }
+            tripMembers(updated);
+            enqueuePendingSync(updated, "Cập nhật chuyến đi: " + updated.title());
             dialog.dismiss();
             notifyUser("Đã cập nhật chuyến đi.");
             showTab(tab);
@@ -1373,7 +1165,7 @@ public final class MainActivity extends TravelScreen {
                     }
                     String id = item.id();
                     tripRepository.deleteTrip(id);
-                    TripReminder.cancel(this, TripReminder.codeForTrip(id));
+                    TripReminder.cancelAndRemove(this, id);
                     for (JournalEntry note : loadJournal("journal:" + id)) deleteJournalPhoto(note.photo());
                     SharedPreferences.Editor editor = storage.edit();
                     String planPrefix = "plan:" + id + ":";
@@ -1385,6 +1177,7 @@ public final class MainActivity extends TravelScreen {
                             .remove("packing:" + id)
                             .remove("packing_items:" + id)
                             .remove("members:" + id)
+                            .remove("member_ids:" + id)
                             .remove("journal:" + id)
                             .remove("docs:" + id)
                             .remove("chat:" + id)
@@ -1412,7 +1205,38 @@ public final class MainActivity extends TravelScreen {
 
     private void trips() {
         heading("KẾ HOẠCH DU LỊCH", "Chuyến đi của bạn");
-        content.addView(action("Tạo chuyến đi", NAVY, WHITE, this::createTrip));
+        LinearLayout actions = row();
+        actions.addView(action(getString(R.string.action_create_trip), NAVY, WHITE, this::createTrip),
+                new LinearLayout.LayoutParams(0, -2, 1));
+        TextView joinBtn = action(getString(R.string.action_join_code), TINT, BLUE, () ->
+                TripGroupDialog.openJoinByCodeDialog(this, () -> {
+                    reloadTrips();
+                    showTab(TRIPS);
+                }));
+        LinearLayout.LayoutParams joinLp = new LinearLayout.LayoutParams(0, -2, 1);
+        joinLp.setMarginStart(dp(8));
+        actions.addView(joinBtn, joinLp);
+        content.addView(actions);
+        int pendingSync = tripRepository.countPendingSyncQueue();
+        if (pendingSync > 0) {
+            gap(content, 8);
+            LinearLayout queueBanner = row();
+            queueBanner.setGravity(Gravity.CENTER_VERTICAL);
+            queueBanner.setBackground(rounded(TravelAppearance.warmTint(this), 14));
+            queueBanner.setPadding(dp(12), dp(8), dp(10), dp(8));
+            TextView qText = line(queueBanner, "⏳ " + pendingSync + " thay đổi đang chờ đồng bộ", 13, NAVY, true);
+            qText.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
+            TextView qBtn = action("Xem / Gửi lại", WHITE, BLUE, () ->
+                    TripGroupDialog.showSyncQueueDialog(this, () -> {
+                        reloadTrips();
+                        showTab(TRIPS);
+                    }));
+            qBtn.setMinHeight(dp(34));
+            qBtn.setTextSize(12);
+            qBtn.setPadding(dp(10), dp(4), dp(10), dp(4));
+            queueBanner.addView(qBtn, new LinearLayout.LayoutParams(-2, -2));
+            content.addView(queueBanner);
+        }
         gap(content, 12);
         for (int i = trips.size() - 1; i >= 0; i--) tripCard(trips.get(i));
         gap(content, 48);
@@ -1537,7 +1361,7 @@ public final class MainActivity extends TravelScreen {
         return item.days() + " ngày  ·  " + item.people() + " người";
     }
 
-    private String tripDates(Trip item) {
+    String tripDates(Trip item) {
         if (item.id().isEmpty()) return "12–14 Th12";
         if (item.startAt() == 0) return "";
         return dateText(item.startAt(), "d/M") + "–" + dateText(addDays(item.startAt(), item.days() - 1), "d/M");
@@ -1602,7 +1426,7 @@ public final class MainActivity extends TravelScreen {
         Runnable docs = () -> documents(selected);
         Runnable[] actions = item == null ? new Runnable[]{this::createTrip, money, docs, () -> navigate(CALENDAR)}
                 : new Runnable[]{schedule, money, () -> packing(selected), docs};
-        int[] fills = {TINT, 0xFFFFF0E4, 0xFFE7F6EC, WHITE};
+        int[] fills = {TINT, TravelAppearance.warmTint(this), TravelAppearance.greenTint(this), WHITE};
         for (int i = 0; i < names.length; i++) {
             LinearLayout tile = column();
             tile.setGravity(Gravity.CENTER);
@@ -1674,7 +1498,7 @@ public final class MainActivity extends TravelScreen {
             String q = TravelCatalog.fold(filterInput.getText().toString().trim());
 
             if ("Ăn uống".equals(discoverFilter) && q.isEmpty()) {
-                LinearLayout specCard = card(listPanel, 0xFFFFF8EE);
+                LinearLayout specCard = card(listPanel, TravelAppearance.warmTint(this));
                 line(specCard, "🍜 Đặc sản " + area + " & giá tham khảo", 15, NAVY, true);
                 gap(specCard, 4);
                 for (RegionalGuide.Specialty spec : areaGuide.specialties()) {
@@ -1689,14 +1513,14 @@ public final class MainActivity extends TravelScreen {
                     spPrice.setTextSize(11);
                     spPrice.setTextColor(GREEN);
                     spPrice.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-                    spPrice.setBackground(rounded(0xFFE7F6EC, 10));
+                    spPrice.setBackground(rounded(TravelAppearance.greenTint(this), 10));
                     spPrice.setPadding(dp(7), dp(3), dp(7), dp(3));
                     spRow.addView(spPrice);
                     specCard.addView(spRow);
                     gap(specCard, 6);
                 }
             } else if ("Chỗ ở".equals(discoverFilter) && q.isEmpty()) {
-                LinearLayout stayCard = card(listPanel, 0xFFFFF4EC);
+                LinearLayout stayCard = card(listPanel, TravelAppearance.warmTint(this));
                 line(stayCard, "🏨 Giá chỗ ở tham khảo tại " + area, 15, NAVY, true);
                 gap(stayCard, 4);
                 line(stayCard, "Nhà nghỉ / Homestay: " + areaGuide.stay().budgetRange(), 13, NAVY, true);
@@ -1750,7 +1574,7 @@ public final class MainActivity extends TravelScreen {
                     pricePill.setTextSize(11);
                     pricePill.setTextColor(GREEN);
                     pricePill.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-                    pricePill.setBackground(rounded(0xFFE7F6EC, 10));
+                    pricePill.setBackground(rounded(TravelAppearance.greenTint(this), 10));
                     pricePill.setPadding(dp(7), dp(2), dp(7), dp(2));
                     headRow.addView(pricePill);
                 }
@@ -2139,7 +1963,7 @@ public final class MainActivity extends TravelScreen {
 
     void attachExpandablePlaceDetails(LinearLayout card, LinearLayout headerRow, String title,
                                      String category, String area, String description, String distanceText) {
-        wizardSection.attachExpandablePlaceDetails(card, headerRow, title, category, area, description, distanceText);
+        placeDetailExpander.attachExpandablePlaceDetails(card, headerRow, title, category, area, description, distanceText);
     }
 
     void openMaps(String query) {
@@ -2170,7 +1994,7 @@ public final class MainActivity extends TravelScreen {
             priceBadge.setTextSize(11);
             priceBadge.setTextColor(GREEN);
             priceBadge.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-            priceBadge.setBackground(rounded(0xFFE7F6EC, 12));
+            priceBadge.setBackground(rounded(TravelAppearance.greenTint(this), 12));
             priceBadge.setPadding(dp(8), dp(4), dp(8), dp(4));
             top.addView(priceBadge);
             c.addView(top);
@@ -2199,7 +2023,7 @@ public final class MainActivity extends TravelScreen {
         gap(content, 8);
         line(content, "🏨 Chỗ ở & giá phòng tham khảo", 18, NAVY, true);
         gap(content, 8);
-        LinearLayout stayBox = card(content, 0xFFFFF0E4);
+        LinearLayout stayBox = card(content, TravelAppearance.warmTint(this));
         line(stayBox, "Nhà nghỉ / Homestay:  " + areaGuide.stay().budgetRange(), 14, NAVY, true);
         line(stayBox, "Khách sạn 3–4★:  " + areaGuide.stay().hotelRange(), 14, NAVY, true);
         gap(stayBox, 4);
@@ -2325,7 +2149,7 @@ public final class MainActivity extends TravelScreen {
 
     private void visitedCard() {
         LinkedHashSet<String> locations = visitedProvinces();
-        LinearLayout visited = card(content, 0xFFE7F6EC);
+        LinearLayout visited = card(content, TravelAppearance.greenTint(this));
         line(visited, "Nơi bạn đã đi", 17, NAVY, true);
         gap(visited, 5);
         line(visited, locations.size() + "/" + ProvinceActivity.PROVINCES.length + " tỉnh thành", 27, NAVY, true);
@@ -2364,646 +2188,39 @@ public final class MainActivity extends TravelScreen {
                 }).show();
     }
 
-    private void calendar() {
-        heading("DÒNG THỜI GIAN", "Lịch chuyến đi");
-        long todayStart = startOfToday();
-        TripTimeline.Groups<Trip> groups = TripTimeline.classify(trips, todayStart);
-        List<Trip> ongoing = groups.ongoing();
-        List<Trip> upcoming = groups.upcoming();
-        List<Trip> unscheduled = groups.unscheduled();
-        List<Trip> finished = groups.finished();
+    private void calendar() { itinerarySection.showCalendar(); }
 
-        if (!ongoing.isEmpty()) {
-            line(content, "Đang diễn ra", 16, GREEN, true);
-            gap(content, 6);
-            for (Trip item : ongoing) {
-                int curDay = TripTimeline.currentDay(item, todayStart);
-                calendarTripCard(item, "Đang đi · Ngày " + (curDay + 1) + "/" + item.days(), GREEN, 0xFFE7F6EC, curDay);
-            }
-        }
-        if (!upcoming.isEmpty()) {
-            line(content, "Sắp khởi hành", 16, BLUE, true);
-            gap(content, 6);
-            for (Trip item : upcoming) {
-                long daysLeft = TripTimeline.daysUntil(item, todayStart);
-                calendarTripCard(item, "Còn " + daysLeft + " ngày", BLUE, TINT, 0);
-            }
-        }
-        if (!unscheduled.isEmpty()) {
-            line(content, "Chưa chọn ngày", 16, NAVY, true);
-            gap(content, 6);
-            for (Trip item : unscheduled) calendarTripCard(item, "Chưa đặt ngày", MUTED, PAGE, 0);
-        }
-        if (!finished.isEmpty()) {
-            line(content, "Đã hoàn thành", 16, MUTED, true);
-            gap(content, 6);
-            for (Trip item : finished) calendarTripCard(item, "Đã kết thúc", MUTED, PAGE, 0);
-        }
+    private String dayTitle(Trip item, int index) { return itinerarySection.dayTitle(item, index); }
 
-        if (ongoing.isEmpty() && upcoming.isEmpty() && unscheduled.isEmpty() && finished.isEmpty()) {
-            LinearLayout empty = card(content, WHITE);
-            line(empty, "Bạn chưa có chuyến đi riêng nào.", 15, NAVY, true);
-            line(empty, "Tạo chuyến mới để theo dõi lịch theo ngày, đếm ngược khởi hành và hành lý.", 13, MUTED, false);
-            gap(empty, 8);
-            empty.addView(action("+ Tạo chuyến đi mới", NAVY, WHITE, this::createTrip));
-        }
+    private List<String> activities(Trip item, int index) { return itinerarySection.activities(item, index); }
 
-        gap(content, 10);
-        line(content, "Chuyến đi mẫu · " + SAMPLE.title(), 16, NAVY, true);
-        gap(content, 6);
-        for (int i = 0; i < SAMPLE.days(); i++) {
-            int selected = i;
-            LinearLayout entry = card(content, WHITE);
-            line(entry, "NGÀY " + (i + 1) + "  ·  " + (12 + i) + " THG 12  ·  " + SAMPLE.destination(), 12, BLUE, true);
-            line(entry, DAY_NAMES[i], 15, NAVY, true);
-            entry.addView(action("Xem lịch ngày " + (i + 1), TINT, BLUE, () -> {
-                trip = SAMPLE;
-                day = selected;
-                openTripDay();
-            }));
-        }
-    }
+    private boolean saveActivities(List<String> list) { return itinerarySection.saveActivities(list); }
 
-    private void calendarTripCard(Trip item, String statusBadge, int badgeTextColor, int badgeBg, int focusDay) {
-        LinearLayout entry = card(content, WHITE);
-        LinearLayout top = row();
-        top.setGravity(Gravity.CENTER_VERTICAL);
-        String dateInfo = tripDates(item).isEmpty() ? item.days() + " ngày" : tripDates(item) + " · " + item.days() + " ngày";
-        TextView meta = line(top, dateInfo + " · " + item.destination(), 12, BLUE, true);
-        meta.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
-        TextView badge = new TextView(this);
-        badge.setText(statusBadge);
-        badge.setTextSize(11);
-        badge.setTextColor(badgeTextColor);
-        badge.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        badge.setBackground(rounded(badgeBg, 12));
-        badge.setPadding(dp(8), dp(3), dp(8), dp(3));
-        top.addView(badge);
-        entry.addView(top);
+    private void openTripDay() { itinerarySection.openTripDay(); }
 
-        line(entry, item.title(), 16, NAVY, true);
-        int totalStops = 0;
-        for (int d = 0; d < item.days(); d++) totalStops += activities(item, d).size();
-        JSONArray expArr = savedArray(item.id().isEmpty() ? "expenses" : "expenses:" + item.id());
-        long spent = 0;
-        for (int i = 0; i < expArr.length(); i++) {
-            JSONObject obj = expArr.optJSONObject(i);
-            if (obj != null) spent += obj.optLong("amount");
-        }
-        String statsLine = totalStops + " điểm lịch trình · Hành lý " + packedCount(item) + "/" + packingTotal(item)
-                + (spent > 0 ? " · Đã chi " + money(spent) : "");
-        line(entry, statsLine, 12, MUTED, false);
-        gap(entry, 8);
-
-        LinearLayout btns = row();
-        btns.addView(action("Xem lịch ngày " + (focusDay + 1), TINT, BLUE, () -> openTrip(item, PLAN, focusDay)),
-                new LinearLayout.LayoutParams(0, -2, 1));
-        TextView packBtn = action("Hành lý", PAGE, NAVY, () -> packing(item));
-        LinearLayout.LayoutParams packLp = new LinearLayout.LayoutParams(-2, -2);
-        packLp.setMarginStart(dp(8));
-        btns.addView(packBtn, packLp);
-        entry.addView(btns);
-    }
-
-    private long startOfToday() {
-        Calendar c = Calendar.getInstance();
-        c.set(Calendar.HOUR_OF_DAY, 0);
-        c.set(Calendar.MINUTE, 0);
-        c.set(Calendar.SECOND, 0);
-        c.set(Calendar.MILLISECOND, 0);
-        return c.getTimeInMillis();
-    }
-
-    private String dayTitle(Trip item, int index) {
-        if (item.destination().equalsIgnoreCase("Ninh Bình") && index < DAY_NAMES.length) return DAY_NAMES[index];
-        if (index == 0) return "Đến " + item.destination() + " và khám phá";
-        if (index == item.days() - 1) return "Tận hưởng buổi cuối và trở về";
-        return item.interests().isEmpty() ? "Khám phá địa phương" : item.interests();
-    }
-
-    private String activityKey(Trip item, int index) {
-        return "plan:" + item.id() + ":" + index;
-    }
-
-    private List<String> activities(Trip item, int index) {
-        List<String> result = new ArrayList<>();
-        TravelDb db = TravelDb.get(this);
-        if (db.hasSavedActivities(item.id(), index)) {
-            return db.loadActivities(item.id(), index);
-        }
-        String key = activityKey(item, index);
-        if (storage.contains(key)) {
-            JSONArray saved = savedArray(key);
-            for (int i = 0; i < saved.length(); i++) result.add(saved.optString(i));
-            return result;
-        } else if (!item.stops().isEmpty()) {
-            for (int i = index; i < item.stops().size(); i += item.days()) {
-                result.add(String.format(Locale.ROOT, "%02d:00   %s", 9 + 2 * (i / item.days()), item.stops().get(i)));
-            }
-        } else if (item.manual()) {
-            return result;
-        } else if (item.destination().equalsIgnoreCase("Ninh Bình") && index < PLACES.length) {
-            java.util.Collections.addAll(result, PLACES[index]);
-        } else if (TravelCatalog.destination(item.destination()) != null) {
-            List<TravelCatalog.Place> suggestions = new ArrayList<>();
-            for (TravelCatalog.Place stop : TravelCatalog.PLACES) {
-                if (TravelCatalog.fold(stop.city()).equals(TravelCatalog.fold(item.destination()))) suggestions.add(stop);
-            }
-            for (int i = index; i < suggestions.size(); i += item.days()) {
-                result.add(String.format(Locale.ROOT, "%02d:00   %s", 9 + 2 * (i / item.days()), suggestions.get(i).name()));
-            }
-        } else {
-            result.add("09:00   " + (index == 0 ? "Đến nơi và gửi hành lý" : "Khám phá " + item.destination()));
-            result.add("12:00   Thưởng thức món địa phương");
-            result.add(index == item.days() - 1 ? "15:00   Chuẩn bị về" : "15:00   Tự do tham quan");
-        }
-        return result;
-    }
-
-    private boolean saveActivities(List<String> list) {
-        list.sort(String::compareTo);
-        TravelDb.get(this).saveActivities(trip.id(), day, list);
-        return writeArray(activityKey(trip, day), new JSONArray(list));
-    }
-
-    private void openTripDay() {
-        section = PLAN;
-        showTab(TRIPS);
-    }
-
-    private void editActivity(int index) {
-        Trip currentTrip = trip;
-        int currentDay = day;
-        List<String> list = activities(currentTrip, currentDay);
-        LinearLayout fields = column();
-        fields.setPadding(dp(22), dp(8), dp(22), 0);
-        EditText title = field(fields, "Tên hoạt động", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES, 80);
-        final double[] pickedLat = {Double.NaN};
-        final double[] pickedLon = {Double.NaN};
-
-        TextView pickSpotBtn = action("📍 Chọn từ địa điểm gợi ý tại " + currentTrip.destination(), TINT, BLUE, () -> {
-            notifyUser("Đang tải địa điểm gợi ý…");
-            new Thread(() -> {
-                List<PlaceIndex.Entry> candidates = new ArrayList<>();
-                try {
-                    candidates.addAll(PlaceIndex.search(getApplicationContext(), currentTrip.destination(), "Tất cả", ""));
-                } catch (Exception ignored) {}
-                runOnUiThread(() -> {
-                    if (isFinishing() || isDestroyed()) return;
-                    if (candidates.isEmpty()) {
-                        notifyUser("Chưa có dữ liệu địa điểm gợi ý.");
-                        return;
-                    }
-                    int count = Math.min(30, candidates.size());
-                    String[] labels = new String[count];
-                    for (int i = 0; i < count; i++) {
-                        PlaceIndex.Entry e = candidates.get(i);
-                        labels[i] = e.title() + "  ·  " + e.category().split("\\|", 2)[0];
-                    }
-                    new AlertDialog.Builder(this)
-                            .setTitle("Chọn địa điểm tại " + currentTrip.destination())
-                            .setItems(labels, (d, which) -> {
-                                PlaceIndex.Entry chosen = candidates.get(which);
-                                title.setText(chosen.title());
-                                if (chosen.hasLocation()) {
-                                    pickedLat[0] = chosen.lat();
-                                    pickedLon[0] = chosen.lon();
-                                }
-                            })
-                            .setNegativeButton("Đóng", null)
-                            .show();
-                });
-            }, "travel-pick-activity-place").start();
-        });
-        pickSpotBtn.setMinHeight(dp(38));
-        pickSpotBtn.setTextSize(12);
-        fields.addView(pickSpotBtn);
-        gap(fields, 10);
-
-        line(fields, "Giờ (HH:mm)", 14, NAVY, true);
-        LinearLayout timeRow = row();
-        timeRow.setGravity(Gravity.CENTER_VERTICAL);
-        EditText time = new EditText(this);
-        time.setHint("09:00");
-        time.setInputType(InputType.TYPE_CLASS_TEXT);
-        time.setSingleLine();
-        GradientDrawable timeSurface = rounded(WHITE, 18);
-        timeSurface.setStroke(dp(1), BORDER);
-        time.setBackground(timeSurface);
-        time.setMinHeight(dp(48));
-        time.setPadding(dp(14), dp(8), dp(14), dp(8));
-        time.setFilters(new InputFilter[]{new InputFilter.LengthFilter(5)});
-        time.setText(index < 0 ? "09:00" : ItineraryPlanner.time(list.get(index)));
-        if (index >= 0) title.setText(ItineraryPlanner.title(list.get(index)));
-        timeRow.addView(time, new LinearLayout.LayoutParams(0, -2, 1));
-        TextView pickTime = action("Chọn giờ", TINT, BLUE, () -> {
-            int h = 9, m = 0;
-            String current = time.getText().toString().trim();
-            if (current.matches("(?:[01][0-9]|2[0-3]):[0-5][0-9]")) {
-                h = Integer.parseInt(current.substring(0, 2));
-                m = Integer.parseInt(current.substring(3, 5));
-            }
-            new TimePickerDialog(this, (view, hourOfDay, minute) ->
-                    time.setText(String.format(Locale.ROOT, "%02d:%02d", hourOfDay, minute)), h, m, true).show();
-        });
-        LinearLayout.LayoutParams pickParams = new LinearLayout.LayoutParams(-2, -2);
-        pickParams.setMarginStart(dp(8));
-        timeRow.addView(pickTime, pickParams);
-        fields.addView(timeRow);
-        gap(fields, 10);
-
-        Spinner dayPicker = null;
-        if (currentTrip.days() > 1) {
-            line(fields, "Ngày thực hiện", 14, NAVY, true);
-            String[] dayLabels = new String[currentTrip.days()];
-            for (int d = 0; d < currentTrip.days(); d++) dayLabels[d] = "Ngày " + (d + 1);
-            dayPicker = new Spinner(this);
-            ArrayAdapter<String> dayAdapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, dayLabels);
-            dayAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-            dayPicker.setAdapter(dayAdapter);
-            dayPicker.setSelection(Math.min(currentDay, currentTrip.days() - 1));
-            fields.addView(dayPicker, new LinearLayout.LayoutParams(-1, dp(46)));
-            gap(fields, 8);
-        }
-        Spinner finalDayPicker = dayPicker;
-
-        AlertDialog.Builder builder = new AlertDialog.Builder(this).setTitle(index < 0 ? "Thêm hoạt động" : "Chỉnh hoạt động")
-                .setView(fields).setNegativeButton("Hủy", null).setPositiveButton("Lưu", null);
-        if (index >= 0) builder.setNeutralButton("Xóa", null);
-        AlertDialog dialog = builder.create();
-        dialog.setOnShowListener(event -> {
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
-                String name = title.getText().toString().trim();
-                String clock = time.getText().toString().trim();
-                if (name.isEmpty()) { title.setError("Nhập tên hoạt động"); return; }
-                if (!clock.matches("(?:[01][0-9]|2[0-3]):[0-5][0-9]")) { time.setError("Nhập giờ theo dạng 09:30"); return; }
-                int targetDay = finalDayPicker != null ? finalDayPicker.getSelectedItemPosition() : currentDay;
-                if (targetDay == currentDay) {
-                    if (index >= 0) list.set(index, clock + "   " + name);
-                    else list.add(clock + "   " + name);
-                    if (!saveActivities(list)) return;
-                } else {
-                    if (index >= 0) {
-                        list.remove(index);
-                        TravelDb.get(this).saveActivities(currentTrip.id(), currentDay, list);
-                        if (!writeArray(activityKey(currentTrip, currentDay), new JSONArray(list))) return;
-                    }
-                    List<String> targetList = activities(currentTrip, targetDay);
-                    targetList.add(clock + "   " + name);
-                    targetList.sort(String::compareTo);
-                    TravelDb.get(this).saveActivities(currentTrip.id(), targetDay, targetList);
-                    if (!writeArray(activityKey(currentTrip, targetDay), new JSONArray(targetList))) return;
-                    day = targetDay;
-                    notifyUser("Đã chuyển sang Ngày " + (targetDay + 1) + ".");
-                }
-                if (!Double.isNaN(pickedLat[0]) && !Double.isNaN(pickedLon[0])) {
-                    saveStopCoords(currentTrip.id(), name, pickedLat[0], pickedLon[0]);
-                }
-                dialog.dismiss();
-                openTripDay();
-            });
-            if (index >= 0) {
-                dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setTextColor(RED);
-                dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(view -> {
-                    list.remove(index);
-                    if (!saveActivities(list)) return;
-                    dialog.dismiss();
-                    notifyUser("Đã xóa hoạt động.");
-                    openTripDay();
-                });
-            }
-        });
-        dialog.show();
-    }
-
-    private List<PackingItem> loadPacking(Trip item) {
-        String key = "packing_items:" + item.id();
-        List<PackingItem> result = new ArrayList<>();
-        if (storage.contains(key)) {
-            JSONArray saved = savedArray(key);
-            for (int i = 0; i < saved.length(); i++) {
-                JSONObject obj = saved.optJSONObject(i);
-                if (obj == null) continue;
-                String name = obj.optString("name").trim();
-                if (!name.isEmpty()) result.add(new PackingItem(name, obj.optBoolean("checked")));
-            }
-            return result;
-        }
-        int mask = storage.getInt("packing:" + item.id(), 0);
-        for (int i = 0; i < PACKING.length; i++) {
-            result.add(new PackingItem(PACKING[i], (mask & (1 << i)) != 0));
-        }
-        return result;
-    }
-
-    private boolean savePacking(Trip item, List<PackingItem> items) {
-        try {
-            JSONArray array = new JSONArray();
-            for (PackingItem entry : items) {
-                array.put(new JSONObject().put("name", entry.name()).put("checked", entry.checked()));
-            }
-            return writeArray("packing_items:" + item.id(), array);
-        } catch (JSONException error) {
-            notifyUser("Chưa lưu được danh sách hành lý.");
-            return false;
-        }
-    }
-
-    private int packedCount(Trip item) {
-        int count = 0;
-        for (PackingItem entry : loadPacking(item)) if (entry.checked()) count++;
-        return count;
-    }
-
-    private int packingTotal(Trip item) {
-        return loadPacking(item).size();
-    }
-
-    private void packing(Trip item) {
-        List<PackingItem> items = loadPacking(item);
-        LinearLayout container = column();
-        container.setPadding(dp(18), dp(8), dp(18), dp(4));
-
-        // Live progress header
-        TextView progressLabel = line(container, "", 13, NAVY, true);
-        ProgressBar progressBar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
-        progressBar.setProgressTintList(ColorStateList.valueOf(GREEN));
-        container.addView(progressBar, new LinearLayout.LayoutParams(-1, dp(10)));
-        gap(container, 8);
-
-        LinearLayout addBar = row();
-        addBar.setGravity(Gravity.CENTER_VERTICAL);
-        EditText input = new EditText(this);
-        input.setHint("Thêm món hành lý...");
-        input.setSingleLine();
-        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
-        input.setFilters(new InputFilter[]{new InputFilter.LengthFilter(80)});
-        GradientDrawable box = rounded(WHITE, 16);
-        box.setStroke(dp(1), BORDER);
-        input.setBackground(box);
-        input.setMinHeight(dp(44));
-        input.setPadding(dp(12), dp(6), dp(12), dp(6));
-        addBar.addView(input, new LinearLayout.LayoutParams(0, -2, 1));
-        TextView addBtn = action("+ Thêm", BLUE, WHITE, () -> {});
-        addBtn.setMinHeight(dp(44));
-        addBtn.setPadding(dp(12), dp(6), dp(12), dp(6));
-        LinearLayout.LayoutParams addParams = new LinearLayout.LayoutParams(-2, -2);
-        addParams.setMarginStart(dp(8));
-        addBar.addView(addBtn, addParams);
-        container.addView(addBar);
-        gap(container, 8);
-
-        // Quick smart presets
-        line(container, "Thêm nhanh theo chuyến đi", 11, MUTED, true);
-        gap(container, 4);
-        HorizontalScrollView presetStrip = new HorizontalScrollView(this);
-        presetStrip.setHorizontalScrollBarEnabled(false);
-        LinearLayout presetRow = row();
-        presetStrip.addView(presetRow);
-        container.addView(presetStrip);
-        gap(container, 8);
-
-        ScrollView scroll = new ScrollView(this);
-        LinearLayout listLayout = column();
-        scroll.addView(listLayout);
-        container.addView(scroll, new LinearLayout.LayoutParams(-1, dp(250)));
-
-        Runnable updateProgress = () -> {
-            int done = 0;
-            for (PackingItem p : items) if (p.checked()) done++;
-            int pct = items.isEmpty() ? 0 : (int) Math.round(done * 100.0 / items.size());
-            progressLabel.setText("Đã chuẩn bị " + done + "/" + items.size() + " món (" + pct + "%)");
-            progressBar.setProgress(pct);
-        };
-
-        final Runnable[] renderRef = new Runnable[1];
-        renderRef[0] = () -> {
-            updateProgress.run();
-            listLayout.removeAllViews();
-            if (items.isEmpty()) {
-                line(listLayout, "Chưa có món hành lý nào. Thêm ở ô bên trên hoặc chọn bộ gợi ý.", 14, MUTED, false);
-                return;
-            }
-            for (int i = 0; i < items.size(); i++) {
-                int idx = i;
-                PackingItem entry = items.get(i);
-                LinearLayout rowView = row();
-                rowView.setGravity(Gravity.CENTER_VERTICAL);
-                CheckBox check = new CheckBox(this);
-                check.setText(entry.name());
-                check.setTextColor(entry.checked() ? MUTED : NAVY);
-                check.setChecked(entry.checked());
-                if (entry.checked()) check.setPaintFlags(check.getPaintFlags() | android.graphics.Paint.STRIKE_THRU_TEXT_FLAG);
-                check.setMinHeight(dp(44));
-                check.setOnCheckedChangeListener((btn, checked) -> {
-                    items.set(idx, new PackingItem(entry.name(), checked));
-                    savePacking(item, items);
-                    check.setTextColor(checked ? MUTED : NAVY);
-                    if (checked) check.setPaintFlags(check.getPaintFlags() | android.graphics.Paint.STRIKE_THRU_TEXT_FLAG);
-                    else check.setPaintFlags(check.getPaintFlags() & ~android.graphics.Paint.STRIKE_THRU_TEXT_FLAG);
-                    updateProgress.run();
-                });
-                rowView.addView(check, new LinearLayout.LayoutParams(0, -2, 1));
-                TextView removeBtn = action("×", WHITE, RED, () -> {
-                    items.remove(idx);
-                    savePacking(item, items);
-                    renderRef[0].run();
-                });
-                removeBtn.setTextSize(18);
-                removeBtn.setContentDescription("Xóa " + entry.name());
-                rowView.addView(removeBtn, new LinearLayout.LayoutParams(dp(40), dp(40)));
-                listLayout.addView(rowView);
-            }
-        };
-
-        String[][] presets = {
-                {"🏖️ Đi biển", "Đồ bơi", "Kem chống nắng", "Kính râm & mũ rộng vành", "Dép đi biển", "Túi chống nước điện thoại"},
-                {"🏔️ Lên núi / lạnh", "Áo khoác ấm", "Giày thể thao chống trượt", "Khăn choàng & tất dày", "Son dưỡng / kem giữ ẩm"},
-                {"🌧️ Mùa mưa", "Áo mưa gọn nhẹ / ô gấp", "Túi bọc giày chống ướt", "Túi zip bảo vệ đồ điện tử"},
-                {"🔌 Công nghệ", "Sạc dự phòng", "Ổ cắm chia nhiều cổng", "Tai nghe", "Cáp sạc dự phòng"}
-        };
-        for (String[] preset : presets) {
-            TextView chip = action(preset[0], TINT, BLUE, () -> {
-                int addedCount = 0;
-                for (int k = 1; k < preset.length; k++) {
-                    String candidate = preset[k];
-                    String folded = TravelCatalog.fold(candidate);
-                    boolean exists = items.stream().anyMatch(p -> TravelCatalog.fold(p.name()).equals(folded));
-                    if (!exists) {
-                        items.add(new PackingItem(candidate, false));
-                        addedCount++;
-                    }
-                }
-                if (addedCount > 0 && savePacking(item, items)) {
-                    renderRef[0].run();
-                    notifyUser("Đã thêm " + addedCount + " món từ bộ " + preset[0] + ".");
-                } else {
-                    notifyUser("Các món trong bộ " + preset[0] + " đã có sẵn.");
-                }
-            });
-            chip.setMinHeight(dp(34));
-            chip.setTextSize(12);
-            chip.setPadding(dp(10), dp(4), dp(10), dp(4));
-            LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(-2, -2);
-            clp.setMarginEnd(dp(6));
-            presetRow.addView(chip, clp);
-        }
-
-        addBtn.setOnClickListener(view -> {
-            String name = input.getText().toString().trim();
-            if (name.isEmpty()) { input.setError("Nhập tên món hành lý"); return; }
-            items.add(new PackingItem(name, false));
-            if (savePacking(item, items)) {
-                input.setText("");
-                renderRef[0].run();
-            }
-        });
-        renderRef[0].run();
-
-        AlertDialog dialog = new AlertDialog.Builder(this).setTitle("Hành lý · " + item.title())
-                .setView(container).setPositiveButton("Xong", null).create();
-        dialog.setOnDismissListener(d -> { if (!isFinishing() && !isDestroyed()) showTab(tab); });
-        dialog.show();
-    }
-
-    private void documents(Trip item) {
-        String key = "docs:" + item.id();
-        LinearLayout container = column();
-        container.setPadding(dp(18), dp(8), dp(18), dp(4));
-        ScrollView scroll = new ScrollView(this);
-        LinearLayout listLayout = column();
-        scroll.addView(listLayout);
-        container.addView(scroll);
-
-        final Runnable[] renderRef = new Runnable[1];
-        renderRef[0] = () -> {
-            listLayout.removeAllViews();
-            JSONArray docs = savedArray(key);
-            if (docs.length() == 0) {
-                line(listLayout, "Lưu vé, xác nhận đặt phòng và tài liệu của chuyến đi.", 14, MUTED, false);
-                return;
-            }
-            for (int i = 0; i < docs.length(); i++) {
-                int idx = i;
-                JSONObject doc = docs.optJSONObject(i);
-                if (doc == null) continue;
-                String docTitle = doc.optString("title", "Tài liệu");
-                String docUri = doc.optString("uri");
-                LinearLayout rowView = row();
-                rowView.setGravity(Gravity.CENTER_VERTICAL);
-                rowView.setPadding(dp(4), dp(2), dp(4), dp(2));
-                TextView openBtn = action("📄  " + docTitle, PAGE, NAVY, () -> {
-                    try {
-                        startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(docUri))
-                                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
-                    } catch (ActivityNotFoundException | SecurityException error) {
-                        notifyUser("Không mở được tài liệu này.");
-                    }
-                });
-                openBtn.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
-                openBtn.setPadding(dp(12), dp(8), dp(8), dp(8));
-                rowView.addView(openBtn, new LinearLayout.LayoutParams(0, -2, 1));
-                TextView deleteBtn = action("×", WHITE, RED, () -> new AlertDialog.Builder(this)
-                        .setTitle("Xóa tài liệu?")
-                        .setMessage("Xóa \"" + docTitle + "\" khỏi chuyến đi này?")
-                        .setNegativeButton("Hủy", null)
-                        .setPositiveButton("Xóa", (d, w) -> {
-                            JSONArray current = savedArray(key);
-                            if (idx < current.length()) {
-                                current.remove(idx);
-                                if (writeArray(key, current)) {
-                                    notifyUser("Đã xóa tài liệu.");
-                                    renderRef[0].run();
-                                }
-                            }
-                        }).show());
-                deleteBtn.setTextSize(18);
-                deleteBtn.setContentDescription("Xóa " + docTitle);
-                LinearLayout.LayoutParams delParams = new LinearLayout.LayoutParams(dp(44), dp(44));
-                delParams.setMarginStart(dp(6));
-                rowView.addView(deleteBtn, delParams);
-                LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(-1, -2);
-                rowParams.bottomMargin = dp(6);
-                listLayout.addView(rowView, rowParams);
-            }
-        };
-        renderRef[0].run();
-
-        new AlertDialog.Builder(this).setTitle("Tài liệu · " + item.title())
-                .setView(container)
-                .setNegativeButton("Đóng", null)
-                .setPositiveButton("Thêm tài liệu", (popup, which) -> {
-                    documentKey = key;
-                    try {
-                        startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*")
-                                .addCategory(Intent.CATEGORY_OPENABLE), 8);
-                    } catch (ActivityNotFoundException error) {
-                        notifyUser("Thiết bị chưa có trình chọn tài liệu.");
-                    }
-                }).show();
-    }
-
-    @Override
-    protected void onActivityResult(int request, int result, Intent data) {
-        super.onActivityResult(request, result, data);
-        if (request == ACCOUNT_REQUEST) {
-            showTab(tab);
-            return;
-        }
-        if (request == ROUTE_REQUEST) {
-            if (result == RESULT_OK) {
-                TravelDb.get(this).syncFromPrefs(storage);
-                showTab(tab);
-            }
-            return;
-        }
-        if (request == JOURNAL_PHOTO_REQUEST) {
-            handleJournalPhotoResult(result, data);
-            return;
-        }
-        if (request == EXPORT_BACKUP_REQUEST) {
-            handleExportBackup(result, data);
-            return;
-        }
-        if (request == IMPORT_BACKUP_REQUEST) {
-            handleImportBackup(result, data);
-            return;
-        }
-        if (request == EXPORT_PDF_REQUEST) {
-            handleExportPdf(result, data);
-            return;
-        }
-        if (request != 8 || result != RESULT_OK || data == null || data.getData() == null || documentKey == null) return;
-        Uri uri = data.getData();
-        try {
-            getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            String name = "Tài liệu";
-            try (android.database.Cursor cursor = getContentResolver().query(uri,
-                    new String[]{android.provider.OpenableColumns.DISPLAY_NAME}, null, null, null)) {
-                if (cursor != null && cursor.moveToFirst()) name = cursor.getString(0);
-            }
-            JSONArray docs = savedArray(documentKey);
-            docs.put(new JSONObject().put("uri", uri.toString()).put("title", name));
-            if (writeArray(documentKey, docs)) notifyUser("Đã lưu tài liệu");
-        } catch (JSONException | SecurityException error) {
-            notifyUser("Chưa lưu được tài liệu.");
-        } finally {
-            documentKey = null;
-        }
-    }
+    private List<PackingItem> loadPacking(Trip item) { return journalAndPackingSection.loadPacking(item); }
+    private boolean savePacking(Trip item, List<PackingItem> items) { return journalAndPackingSection.savePacking(item, items); }
+    int packedCount(Trip item) { return journalAndPackingSection.packedCount(item); }
+    int packingTotal(Trip item) { return journalAndPackingSection.packingTotal(item); }
+    void packing(Trip item) { journalAndPackingSection.packing(item); }
+    private void documents(Trip item) { journalAndPackingSection.documents(item); }
 
     private void members() {
         Trip selected = trip;
-        String[] current = people(selected);
-        String[] labels = new String[current.length];
-        for (int i = 0; i < current.length; i++) labels[i] = current[i] + "  (chạm để đổi tên)";
-        new AlertDialog.Builder(this).setTitle("Thành viên · " + selected.people() + " người")
-                .setItems(labels, (dialog, index) -> renameMember(selected, index, current))
-                .setNegativeButton("Đóng", null)
-                .setPositiveButton("Chia sẻ kế hoạch", (dialog, which) -> shareTrip(selected)).show();
+        if (selected == null) return;
+        TripGroupDialog.showMembersSheet(this, selected, () -> {
+            reloadTrips();
+            for (Trip t : trips) {
+                if (t.id().equals(selected.id())) {
+                    trip = t;
+                    break;
+                }
+            }
+            showTab(TRIPS);
+        });
     }
 
-    private void renameMember(Trip selected, int index, String[] currentNames) {
+    void renameMember(Trip selected, int index, String[] currentNames) {
         LinearLayout fields = column();
         fields.setPadding(dp(22), dp(8), dp(22), 0);
         EditText input = field(fields, "Tên thành viên", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS, 40);
@@ -3014,10 +2231,9 @@ public final class MainActivity extends TravelScreen {
         dialog.setOnShowListener(event -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
             String next = input.getText().toString().trim();
             if (next.isEmpty()) { input.setError("Nhập tên thành viên"); return; }
-            currentNames[index] = next;
-            JSONArray updated = new JSONArray();
-            for (String memberName : currentNames) updated.put(memberName);
-            if (!writeArray("members:" + selected.id(), updated)) return;
+            List<MemberDirectory.Member> updatedMembers = MemberDirectory.renameAt(tripMembers(selected), index, next);
+            tripRepository.saveTripMembers(selected.id(), storage, updatedMembers);
+            enqueuePendingSync(selected, "Đổi tên thành viên: " + next);
             dialog.dismiss();
             notifyUser("Đã cập nhật tên thành viên.");
             showTab(tab);
@@ -3087,39 +2303,42 @@ public final class MainActivity extends TravelScreen {
         for (PackingItem p : pack) packLines.add((p.checked() ? "[x] " : "[ ] ") + p.name());
         sections.add(new TripPdfExporter.Section("HÀNH LÝ (" + packedCount(target) + "/" + pack.size() + ")", packLines));
 
-        // 3. Expenses & settlement summary
-        String[] memberNames = people(target);
-        List<TravelDb.ExpenseRow> expRows = TravelDb.get(this).loadExpenses(target.id());
+        // 3. Expenses & settlement summary (unified with ExpenseSettlement + MemberDirectory UUIDs)
+        List<MemberDirectory.Member> pdfMembers = tripMembers(target);
+        String[] memberNames = MemberDirectory.namesOf(pdfMembers);
+        List<TravelDb.ExpenseRow> expRows = tripRepository.loadExpenses(target.id());
         List<String> expLines = new ArrayList<>();
+        List<ExpenseSettlement.Expense> calcRows = new ArrayList<>();
         long sum = 0;
-        long[] balances = new long[memberNames.length];
         for (TravelDb.ExpenseRow r : expRows) {
-            if (r.payer() < 0 || r.payer() >= memberNames.length || r.amount() <= 0 || r.participants() == 0) continue;
+            int payerIdx = MemberDirectory.resolvePayerIndex(r.payerId(), r.payer(), pdfMembers);
+            if (payerIdx < 0 || payerIdx >= memberNames.length || r.amount() <= 0) continue;
+            int participants = MemberDirectory.resolveParticipantsMask(r.participantIds(), r.participants(), pdfMembers, payerIdx);
+            if (participants == 0) continue;
             sum += r.amount();
-            expLines.add("• " + r.name() + " (" + r.category() + "): " + money(r.amount()) + " — " + memberNames[r.payer()] + " trả");
-            balances[r.payer()] += r.amount();
-            int size = Integer.bitCount(r.participants());
-            for (int m = 0; m < memberNames.length; m++) {
-                int bit = 1 << m;
-                if ((r.participants() & bit) == 0) continue;
-                int pos = Integer.bitCount(r.participants() & (bit - 1));
-                balances[m] -= r.amount() / size + (pos < r.amount() % size ? 1 : 0);
-            }
+            expLines.add("• " + r.name() + " (" + r.category() + "): " + money(r.amount()) + " — " + memberNames[payerIdx] + " trả");
+            calcRows.add(new ExpenseSettlement.Expense(r.amount(), payerIdx, participants));
         }
-        if (expLines.isEmpty()) expLines.add("Chưa ghi khoản chi nào.");
-        else {
+        if (expLines.isEmpty()) {
+            expLines.add("Chưa ghi khoản chi nào.");
+        } else {
             expLines.add(0, "Tổng chi tiêu: " + money(sum));
-            while (true) {
-                int s = 0, rv = 0;
-                for (int i = 1; i < balances.length; i++) {
-                    if (balances[i] < balances[s]) s = i;
-                    if (balances[i] > balances[rv]) rv = i;
+            ExpenseSettlement.Result settlement = ExpenseSettlement.calculate(memberNames.length, calcRows);
+            long[] paidBy = settlement.paidBy();
+            long[] shareBy = settlement.shareBy();
+            long[] balanceBy = settlement.balanceBy();
+            for (int m = 0; m < memberNames.length; m++) {
+                long net = balanceBy[m];
+                String netStr = net == 0 ? "Cân bằng" : (net > 0 ? "+" : "-") + money(Math.abs(net));
+                expLines.add("  " + memberNames[m] + ": đã trả " + money(paidBy[m])
+                        + " · phần chia " + money(shareBy[m]) + " (" + netStr + ")");
+            }
+            if (settlement.transfers().isEmpty()) {
+                expLines.add("→ Mọi người đã cân bằng chi phí.");
+            } else {
+                for (ExpenseSettlement.Transfer t : settlement.transfers()) {
+                    expLines.add("→ Đề xuất chuyển: " + memberNames[t.from()] + " -> " + memberNames[t.to()] + ": " + money(t.amount()));
                 }
-                if (balances[s] >= 0) break;
-                long val = Math.min(-balances[s], balances[rv]);
-                expLines.add("→ Đề xuất chuyển: " + memberNames[s] + " -> " + memberNames[rv] + ": " + money(val));
-                balances[s] += val;
-                balances[rv] -= val;
             }
         }
         sections.add(new TripPdfExporter.Section("CHI TIÊU & CÔNG NỢ", expLines));
@@ -3150,7 +2369,7 @@ public final class MainActivity extends TravelScreen {
                 .setTitle("🔔 Nhắc lịch · " + item.title())
                 .setItems(options, (d, which) -> {
                     if (which == 2) {
-                        TripReminder.cancel(this, code);
+                        TripReminder.cancelAndRemove(this, item.id());
                         notifyUser("Đã hủy nhắc lịch cho " + item.title() + ".");
                         return;
                     }
@@ -3160,12 +2379,12 @@ public final class MainActivity extends TravelScreen {
                                 notifyUser("Chuyến đi chưa đặt ngày khởi hành. Hãy bấm Sửa để chọn ngày trước.");
                                 return;
                             }
-                            long triggerAt = item.startAt() - 24L * 60 * 60 * 1000L + 9L * 60 * 60 * 1000L;
-                            if (triggerAt <= System.currentTimeMillis()) triggerAt = System.currentTimeMillis() + 10_000L;
+                            long triggerAt = TripReminder.computeDepartureTrigger(item.startAt(), System.currentTimeMillis());
                             String body = "Ngày mai khởi hành đi " + item.destination() + "!"
                                     + (missingPack > 0 ? " Còn " + missingPack + " món hành lý chưa đánh dấu." : " Hành lý đã chuẩn bị đủ.");
-                            if (TripReminder.schedule(this, code, triggerAt, "Sắp khởi hành · " + item.title(), body)) {
-                                notifyUser("Đã đặt nhắc lịch trước ngày đi 1 ngày!");
+                            if (TripReminder.saveAndSchedule(this, item.id(), triggerAt,
+                                    "Sắp khởi hành · " + item.title(), body)) {
+                                notifyUser("Đã lưu & đặt nhắc lịch trước ngày đi 1 ngày (tự phục hồi sau khởi động lại)!");
                             }
                         } else {
                             String body = item.destination() + " (" + tripMeta(item) + ") · "
@@ -3272,338 +2491,13 @@ public final class MainActivity extends TravelScreen {
         }
     }
 
-    private List<JournalEntry> loadJournal(String key) {
-        JSONArray notes = savedArray(key);
-        List<JournalEntry> entries = new ArrayList<>();
-        for (int i = 0; i < notes.length(); i++) {
-            JSONObject obj = notes.optJSONObject(i);
-            if (obj != null) {
-                String text = obj.optString("text").trim();
-                String photo = obj.optString("photo").trim();
-                if (!text.isEmpty() || !photo.isEmpty()) {
-                    entries.add(new JournalEntry(i, text, obj.optLong("at"), photo));
-                }
-            } else {
-                String text = notes.optString(i).trim();
-                if (!text.isEmpty()) entries.add(new JournalEntry(i, text, 0, ""));
-            }
-        }
-        return entries;
-    }
-
-    private File journalPhotoFile(String filename) {
-        if (filename == null || !filename.matches("journal-[A-Za-z0-9-]+\\.jpg")) return null;
-        return new File(getFilesDir(), filename);
-    }
-
-    private void deleteJournalPhoto(String filename) {
-        File file = journalPhotoFile(filename);
-        if (file != null && file.isFile()) {
-            file.delete();
-            JOURNAL_PHOTOS.remove(filename);
-        }
-    }
-
-    private void bindJournalPhoto(ImageView view, String filename) {
-        File file = journalPhotoFile(filename);
-        if (file == null || !file.isFile()) return;
-        Bitmap cached = JOURNAL_PHOTOS.get(filename);
-        if (cached != null) {
-            view.setImageBitmap(cached);
-            return;
-        }
-        new Thread(() -> {
-            BitmapFactory.Options info = new BitmapFactory.Options();
-            info.inJustDecodeBounds = true;
-            BitmapFactory.decodeFile(file.getAbsolutePath(), info);
-            if (info.outWidth <= 0 || info.outHeight <= 0) return;
-            BitmapFactory.Options opts = new BitmapFactory.Options();
-            opts.inSampleSize = 1;
-            while (Math.max(info.outWidth, info.outHeight) / opts.inSampleSize > 1080) opts.inSampleSize *= 2;
-            Bitmap decoded = BitmapFactory.decodeFile(file.getAbsolutePath(), opts);
-            if (decoded == null) return;
-            JOURNAL_PHOTOS.put(filename, decoded);
-            runOnUiThread(() -> {
-                if (!isFinishing() && !isDestroyed()) view.setImageBitmap(decoded);
-            });
-        }, "travel-journal-photo").start();
-    }
-
-    private void openPhotoPreview(String filename) {
-        File file = journalPhotoFile(filename);
-        if (file == null || !file.isFile()) return;
-        Dialog dialog = new Dialog(this, android.R.style.Theme_Black_NoTitleBar_Fullscreen);
-        FrameLayout frame = new FrameLayout(this);
-        frame.setBackgroundColor(0xFF0A1424);
-        ImageView preview = new ImageView(this);
-        preview.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        bindJournalPhoto(preview, filename);
-        frame.addView(preview, new FrameLayout.LayoutParams(-1, -1));
-        TextView close = action("×", 0x99102746, WHITE, dialog::dismiss);
-        close.setTextSize(24);
-        close.setContentDescription("Đóng ảnh");
-        FrameLayout.LayoutParams pos = new FrameLayout.LayoutParams(dp(48), dp(48), Gravity.TOP | Gravity.END);
-        pos.setMargins(0, dp(24), dp(16), 0);
-        frame.addView(close, pos);
-        dialog.setContentView(frame);
-        dialog.show();
-    }
-
-    private void journal() {
-        String key = "journal:" + trip.id();
-        List<JournalEntry> entries = loadJournal(key);
-        line(content, "Nhật ký chuyến đi", 19, NAVY, true);
-        gap(content, 8);
-        if (entries.isEmpty()) line(card(content, WHITE), "Ghi lại kỷ niệm đầu tiên của bạn (có thể đính kèm ảnh).", 14, MUTED, false);
-        for (int i = entries.size() - 1; i >= 0; i--) {
-            JournalEntry entry = entries.get(i);
-            LinearLayout noteCard = card(content, WHITE);
-            LinearLayout metaRow = row();
-            metaRow.setGravity(Gravity.CENTER_VERTICAL);
-            String stamp = entry.at() > 0 ? dateText(entry.at(), "dd/MM/yyyy · HH:mm") : "Ghi chép";
-            TextView dateLabel = line(metaRow, stamp, 12, BLUE, true);
-            dateLabel.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
-            TextView hint = new TextView(this);
-            hint.setText("Sửa / Xóa ›");
-            hint.setTextSize(12);
-            hint.setTextColor(MUTED);
-            metaRow.addView(hint);
-            noteCard.addView(metaRow);
-            if (!entry.text().isEmpty()) {
-                gap(noteCard, 4);
-                line(noteCard, entry.text(), 15, NAVY, false);
-            }
-            File photoFile = journalPhotoFile(entry.photo());
-            if (photoFile != null && photoFile.isFile()) {
-                gap(noteCard, 10);
-                FrameLayout photoFrame = new FrameLayout(this);
-                photoFrame.setBackground(rounded(TINT, 16));
-                photoFrame.setClipToOutline(true);
-                ImageView photoView = new ImageView(this);
-                photoView.setScaleType(ImageView.ScaleType.CENTER_CROP);
-                photoView.setContentDescription("Ảnh nhật ký");
-                bindJournalPhoto(photoView, entry.photo());
-                photoFrame.addView(photoView, new FrameLayout.LayoutParams(-1, -1));
-                photoFrame.setOnClickListener(v -> openPhotoPreview(entry.photo()));
-                noteCard.addView(photoFrame, new LinearLayout.LayoutParams(-1, dp(186)));
-            }
-            noteCard.setFocusable(true);
-            noteCard.setOnClickListener(view -> editJournalNote(key, entry.storageIndex(), entry.text(), entry.photo(), ""));
-        }
-        content.addView(action("+  Viết nhật ký", TINT, BLUE, () -> editJournalNote(key, -1, "", "", "")));
-    }
-
-    private void editJournalNote(String key, int storageIndex, String initialText, String originalPhoto, String draftTempPhoto) {
-        boolean editing = storageIndex >= 0;
-        final String[] currentPhoto = {draftTempPhoto.isEmpty() ? originalPhoto : draftTempPhoto};
-        final String[] tempPhoto = {draftTempPhoto};
-        final boolean[] pickingPhoto = {false};
-        final boolean[] saved = {false};
-
-        ScrollView scroll = new ScrollView(this);
-        LinearLayout fields = column();
-        fields.setPadding(dp(22), dp(8), dp(22), dp(8));
-        scroll.addView(fields);
-
-        EditText note = field(fields, "Kỷ niệm của bạn", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE
-                | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES, 500);
-        note.setSingleLine(false);
-        note.setMinLines(3);
-        note.setGravity(Gravity.TOP | Gravity.START);
-        if (initialText != null && !initialText.isEmpty()) note.setText(initialText);
-
-        LinearLayout photoBox = column();
-        fields.addView(photoBox);
-        final AlertDialog[] dialogRef = new AlertDialog[1];
-        final Runnable[] renderPhotoBox = new Runnable[1];
-        renderPhotoBox[0] = () -> {
-            photoBox.removeAllViews();
-            File photoFile = journalPhotoFile(currentPhoto[0]);
-            if (photoFile != null && photoFile.isFile()) {
-                FrameLayout previewWrap = new FrameLayout(this);
-                previewWrap.setBackground(rounded(TINT, 14));
-                previewWrap.setClipToOutline(true);
-                ImageView preview = new ImageView(this);
-                preview.setScaleType(ImageView.ScaleType.CENTER_CROP);
-                bindJournalPhoto(preview, currentPhoto[0]);
-                previewWrap.addView(preview, new FrameLayout.LayoutParams(-1, -1));
-                photoBox.addView(previewWrap, new LinearLayout.LayoutParams(-1, dp(146)));
-                gap(photoBox, 8);
-            }
-            LinearLayout controls = row();
-            TextView pickBtn = action(photoFile != null && photoFile.isFile() ? "📷 Đổi ảnh" : "📷 Đính kèm ảnh",
-                    TINT, BLUE, () -> {
-                        pickingPhoto[0] = true;
-                        pendingJournalKey = key;
-                        pendingJournalIndex = storageIndex;
-                        pendingJournalText = note.getText().toString();
-                        pendingJournalPhoto = originalPhoto;
-                        pendingJournalTempPhoto = tempPhoto[0];
-                        if (dialogRef[0] != null) dialogRef[0].dismiss();
-                        try {
-                            startActivityForResult(new Intent(Intent.ACTION_GET_CONTENT)
-                                    .setType("image/*").addCategory(Intent.CATEGORY_OPENABLE), JOURNAL_PHOTO_REQUEST);
-                        } catch (ActivityNotFoundException error) {
-                            pickingPhoto[0] = false;
-                            notifyUser("Thiết bị chưa có trình chọn ảnh.");
-                        }
-                    });
-            controls.addView(pickBtn, new LinearLayout.LayoutParams(0, -2, 1));
-            if (photoFile != null && photoFile.isFile()) {
-                TextView removePhotoBtn = action("Bỏ ảnh", WHITE, RED, () -> {
-                    if (!tempPhoto[0].isEmpty() && tempPhoto[0].equals(currentPhoto[0])) {
-                        deleteJournalPhoto(tempPhoto[0]);
-                        tempPhoto[0] = "";
-                    }
-                    currentPhoto[0] = "";
-                    renderPhotoBox[0].run();
-                });
-                LinearLayout.LayoutParams remParams = new LinearLayout.LayoutParams(-2, -2);
-                remParams.setMarginStart(dp(8));
-                controls.addView(removePhotoBtn, remParams);
-            }
-            photoBox.addView(controls);
-        };
-        renderPhotoBox[0].run();
-
-        AlertDialog.Builder builder = new AlertDialog.Builder(this)
-                .setTitle(editing ? "Chỉnh sửa nhật ký" : "Viết nhật ký")
-                .setView(scroll).setNegativeButton("Hủy", null).setPositiveButton("Lưu", null);
-        if (editing) builder.setNeutralButton("Xóa", null);
-        AlertDialog dialog = builder.create();
-        dialogRef[0] = dialog;
-        dialog.setOnDismissListener(d -> {
-            if (!saved[0] && !pickingPhoto[0] && !tempPhoto[0].isEmpty()) {
-                deleteJournalPhoto(tempPhoto[0]);
-            }
-        });
-        dialog.setOnShowListener(event -> {
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
-                String text = note.getText().toString().trim();
-                if (text.isEmpty() && currentPhoto[0].isEmpty()) {
-                    note.setError("Nhập nội dung hoặc đính kèm ảnh");
-                    return;
-                }
-                try {
-                    JSONArray notes = savedArray(key);
-                    long existingAt = 0;
-                    if (editing && storageIndex < notes.length()) {
-                        JSONObject prev = notes.optJSONObject(storageIndex);
-                        if (prev != null) existingAt = prev.optLong("at");
-                    }
-                    long timestamp = existingAt > 0 ? existingAt : System.currentTimeMillis();
-                    JSONObject obj = new JSONObject().put("text", text).put("at", timestamp);
-                    if (!currentPhoto[0].isEmpty()) obj.put("photo", currentPhoto[0]);
-                    if (editing && storageIndex < notes.length()) notes.put(storageIndex, obj);
-                    else notes.put(obj);
-                    if (!writeArray(key, notes)) return;
-                    saved[0] = true;
-                    if (!originalPhoto.isEmpty() && !originalPhoto.equals(currentPhoto[0])) {
-                        deleteJournalPhoto(originalPhoto);
-                    }
-                    dialog.dismiss();
-                    showTab(TRIPS);
-                } catch (JSONException error) {
-                    notifyUser("Chưa lưu được nhật ký.");
-                }
-            });
-            if (editing) {
-                dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setTextColor(RED);
-                dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(view -> new AlertDialog.Builder(this)
-                        .setTitle("Xóa ghi chép?")
-                        .setMessage("Bạn có chắc muốn xóa ghi chép nhật ký này?")
-                        .setNegativeButton("Hủy", null)
-                        .setPositiveButton("Xóa", (d, w) -> {
-                            JSONArray notes = savedArray(key);
-                            if (storageIndex < notes.length()) {
-                                notes.remove(storageIndex);
-                                if (writeArray(key, notes)) {
-                                    saved[0] = true;
-                                    deleteJournalPhoto(originalPhoto);
-                                    if (!tempPhoto[0].isEmpty()) deleteJournalPhoto(tempPhoto[0]);
-                                    dialog.dismiss();
-                                    notifyUser("Đã xóa ghi chép.");
-                                    showTab(TRIPS);
-                                }
-                            }
-                        }).show());
-            }
-        });
-        dialog.show();
-    }
-
-    private void handleJournalPhotoResult(int result, Intent data) {
-        String key = pendingJournalKey;
-        int idx = pendingJournalIndex;
-        String text = pendingJournalText;
-        String origPhoto = pendingJournalPhoto;
-        String prevTemp = pendingJournalTempPhoto;
-        pendingJournalKey = "";
-        pendingJournalIndex = -1;
-        pendingJournalText = "";
-        pendingJournalPhoto = "";
-        pendingJournalTempPhoto = "";
-        if (key.isEmpty()) return;
-        if (result != RESULT_OK || data == null || data.getData() == null) {
-            editJournalNote(key, idx, text, origPhoto, prevTemp);
-            return;
-        }
-        Uri uri = data.getData();
-        notifyUser("Đang xử lý ảnh…");
-        new Thread(() -> {
-            String newFilename = "";
-            try {
-                BitmapFactory.Options info = new BitmapFactory.Options();
-                info.inJustDecodeBounds = true;
-                try (InputStream in = getContentResolver().openInputStream(uri)) {
-                    BitmapFactory.decodeStream(in, null, info);
-                }
-                if (info.outWidth > 0 && info.outHeight > 0) {
-                    BitmapFactory.Options opts = new BitmapFactory.Options();
-                    opts.inSampleSize = 1;
-                    while (Math.max(info.outWidth, info.outHeight) / opts.inSampleSize > 1440) opts.inSampleSize *= 2;
-                    Bitmap photo;
-                    try (InputStream in = getContentResolver().openInputStream(uri)) {
-                        photo = BitmapFactory.decodeStream(in, null, opts);
-                    }
-                    if (photo != null) {
-                        String candidate = "journal-" + UUID.randomUUID() + ".jpg";
-                        File outFile = new File(getFilesDir(), candidate);
-                        AtomicFile atomic = new AtomicFile(outFile);
-                        FileOutputStream out = atomic.startWrite();
-                        try {
-                            if (photo.compress(Bitmap.CompressFormat.JPEG, 85, out)) {
-                                atomic.finishWrite(out);
-                                newFilename = candidate;
-                            } else {
-                                atomic.failWrite(out);
-                            }
-                        } catch (Exception error) {
-                            atomic.failWrite(out);
-                        } finally {
-                            photo.recycle();
-                        }
-                    }
-                }
-            } catch (Exception ignored) {
-                // Keep empty newFilename to notify user below.
-            }
-            String finalPhoto = newFilename;
-            runOnUiThread(() -> {
-                if (isFinishing() || isDestroyed()) return;
-                if (finalPhoto.isEmpty()) {
-                    notifyUser("Không đọc được ảnh đã chọn.");
-                    editJournalNote(key, idx, text, origPhoto, prevTemp);
-                } else {
-                    if (!prevTemp.isEmpty()) deleteJournalPhoto(prevTemp);
-                    editJournalNote(key, idx, text, origPhoto, finalPhoto);
-                }
-            });
-        }, "travel-save-journal-photo").start();
-    }
+    private List<JournalEntry> loadJournal(String key) { return journalAndPackingSection.loadJournal(key); }
+    private void deleteJournalPhoto(String filename) { journalAndPackingSection.deleteJournalPhoto(filename); }
+    private void journal() { journalAndPackingSection.showJournal(); }
+    private void handleJournalPhotoResult(int result, Intent data) { journalAndPackingSection.handleJournalPhotoResult(result, data); }
 
     JSONArray savedArray(String key) {
-        JSONArray databaseValue = TravelDb.get(this).loadAuxArray(key);
+        JSONArray databaseValue = tripRepository.loadAuxArray(key);
         if (databaseValue != null) return databaseValue;
         try {
             return new JSONArray(storage.getString(key, "[]"));
@@ -3615,7 +2509,7 @@ public final class MainActivity extends TravelScreen {
 
     boolean writeArray(String key, JSONArray data) {
         if (storage.edit().putString(key, data.toString()).commit()) {
-            TravelDb.get(this).saveAuxArray(key, data);
+            tripRepository.saveAuxArray(key, data);
             return true;
         }
         notifyUser("Chưa lưu được dữ liệu. Vui lòng thử lại.");
@@ -3626,344 +2520,72 @@ public final class MainActivity extends TravelScreen {
         Toast.makeText(this, message, Toast.LENGTH_SHORT).show();
     }
 
-    private void expenses() {
-        loadExpenses();
-        String[] people = people();
-        long total = 0;
-        long share = 0;
-        long paid = 0;
-        long[] catTotals = new long[EXPENSE_CATEGORIES.length];
-        for (Expense item : expenses) {
-            total += item.amount();
-            share += shareOf(item, 0);
-            if (item.payer() == 0) paid += item.amount();
-            int ci = expenseCategoryIndex(item.category());
-            catTotals[ci] += item.amount();
+    @Override
+    protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        if (request == ACCOUNT_REQUEST) {
+            showTab(tab);
+            return;
         }
-        long balance = paid - share;
-        line(content, "Chi tiêu", 20, NAVY, true);
-        gap(content, 10);
-        LinearLayout summary = card(content, BLUE);
-        line(summary, "TỔNG CHI TIÊU", 12, WHITE, true);
-        line(summary, money(total), 27, WHITE, true);
-        gap(summary, 9);
-        line(summary, "Phần của bạn  ·  " + money(share), 13, WHITE, false);
-        line(summary, balance == 0 ? "Bạn đã cân bằng chi phí" :
-                (balance > 0 ? "Bạn được nhận  " : "Bạn cần trả  ") + money(Math.abs(balance)), 15, WHITE, true);
-
-        LinearLayout budget = card(content, WHITE);
-        line(budget, "Ngân sách nhóm", 17, NAVY, true);
-        long limit = trip.budget();
-        int pct = limit == 0 ? 0 : (int) Math.round(total * 100.0 / limit);
-        line(budget, limit == 0 ? "Chưa đặt ngân sách"
-                : money(total) + " / " + money(limit) + " (" + pct + "%)", 14, limit > 0 && total > limit ? RED : MUTED, false);
-        RegionalGuide.TripCostEstimate autoEst = RegionalGuide.estimateTripCost(trip.destination(), trip.days(), trip.people());
-        line(budget, "Dự toán tham khảo (" + trip.days() + "N · " + trip.people() + " người): "
-                + money(autoEst.total()) + " (~" + money(autoEst.perPerson()) + "/người)", 12, BLUE, false);
-        ProgressBar progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
-        progress.setProgressTintList(ColorStateList.valueOf(limit > 0 && total > limit ? RED : BLUE));
-        progress.setProgress(limit == 0 ? 0 : Math.min(100, pct));
-        budget.addView(progress);
-        chipRow(new String[]{"+ Thêm khoản chi", "Xem công nợ"}, 0, index -> {
-            if (index == 0) editExpense(null);
-            else showSettlement();
-        }, false);
-
-        if (total > 0) {
-            gap(content, 6);
-            LinearLayout breakdown = card(content, WHITE);
-            line(breakdown, "Phân bổ theo danh mục", 16, NAVY, true);
-            gap(breakdown, 8);
-            for (int i = 0; i < EXPENSE_CATEGORIES.length; i++) {
-                if (catTotals[i] <= 0) continue;
-                int catPct = (int) Math.round(catTotals[i] * 100.0 / total);
-                LinearLayout catHead = row();
-                catHead.setGravity(Gravity.CENTER_VERTICAL);
-                TextView catName = line(catHead, expenseCategoryEmoji(EXPENSE_CATEGORIES[i]) + " " + EXPENSE_CATEGORIES[i], 13, NAVY, true);
-                catName.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
-                line(catHead, money(catTotals[i]) + " (" + catPct + "%)", 12, MUTED, true);
-                breakdown.addView(catHead);
-                ProgressBar bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
-                bar.setProgressTintList(ColorStateList.valueOf(EXPENSE_CAT_COLORS[i]));
-                bar.setProgress(Math.max(4, catPct));
-                breakdown.addView(bar, new LinearLayout.LayoutParams(-1, dp(10)));
-                gap(breakdown, 4);
+        if (request == ROUTE_REQUEST) {
+            if (result == RESULT_OK) {
+                tripRepository.syncFromPreferences(storage);
+                showTab(tab);
             }
+            return;
         }
-
-        gap(content, 12);
-        String[] filterLabels = new String[EXPENSE_CATEGORIES.length + 1];
-        filterLabels[0] = "Tất cả";
-        System.arraycopy(EXPENSE_CATEGORIES, 0, filterLabels, 1, EXPENSE_CATEGORIES.length);
-        int activeFilterIdx = Math.max(0, java.util.Arrays.asList(filterLabels).indexOf(expenseFilter));
-        chipRow(filterLabels, activeFilterIdx, idx -> {
-            expenseFilter = filterLabels[idx];
-            showTab(TRIPS);
-        }, true);
-        gap(content, 10);
-
-        List<Expense> visible = new ArrayList<>();
-        for (Expense item : expenses) {
-            if ("Tất cả".equals(expenseFilter) || item.category().equals(expenseFilter)) visible.add(item);
+        if (request == JOURNAL_PHOTO_REQUEST) {
+            handleJournalPhotoResult(result, data);
+            return;
         }
-        line(content, "Khoản chi  ·  " + visible.size() + ("Tất cả".equals(expenseFilter) ? "" : " (" + expenseFilter + ")"), 18, NAVY, true);
-        gap(content, 8);
-        if (visible.isEmpty()) {
-            line(card(content, WHITE), expenses.isEmpty()
-                    ? "Chưa có khoản chi nào. Bấm + Thêm khoản chi để bắt đầu."
-                    : "Chưa có khoản chi thuộc mục " + expenseFilter + ".", 14, MUTED, false);
+        if (request == EXPORT_BACKUP_REQUEST) {
+            handleExportBackup(result, data);
+            return;
         }
-        for (Expense item : visible) {
-            LinearLayout entry = card(content, WHITE);
-            LinearLayout top = row();
-            top.setGravity(Gravity.CENTER_VERTICAL);
-            TextView titleView = line(top, item.name(), 16, NAVY, true);
-            titleView.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
-            TextView amountView = new TextView(this);
-            amountView.setText(money(item.amount()));
-            amountView.setTextSize(15);
-            amountView.setTextColor(BLUE);
-            amountView.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-            amountView.setPadding(dp(8), 0, 0, 0);
-            top.addView(amountView);
-            entry.addView(top);
-            String catBadge = expenseCategoryEmoji(item.category()) + " " + item.category();
-            line(entry, catBadge + "  ·  " + people[item.payer()] + " đã trả  ·  Chia "
-                    + Integer.bitCount(item.participants()) + " người", 12, MUTED, false);
-            entry.setFocusable(true);
-            entry.setOnClickListener(view -> editExpense(item));
+        if (request == IMPORT_BACKUP_REQUEST) {
+            handleImportBackup(result, data);
+            return;
         }
-    }
-
-    private static int expenseCategoryIndex(String category) {
-        if (category != null) {
-            for (int i = 0; i < EXPENSE_CATEGORIES.length; i++) {
-                if (EXPENSE_CATEGORIES[i].equalsIgnoreCase(category)) return i;
+        if (request == EXPORT_PDF_REQUEST) {
+            handleExportPdf(result, data);
+            return;
+        }
+        if (request != 8 || result != RESULT_OK || data == null || data.getData() == null || documentKey == null) return;
+        Uri uri = data.getData();
+        try {
+            getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            String name = "Tài liệu";
+            try (android.database.Cursor cursor = getContentResolver().query(uri,
+                    new String[]{android.provider.OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+                if (cursor != null && cursor.moveToFirst()) name = cursor.getString(0);
             }
+            JSONArray docs = savedArray(documentKey);
+            docs.put(new JSONObject().put("uri", uri.toString()).put("title", name));
+            if (writeArray(documentKey, docs)) notifyUser("Đã lưu tài liệu");
+        } catch (JSONException | SecurityException error) {
+            notifyUser("Chưa lưu được tài liệu.");
+        } finally {
+            documentKey = null;
         }
-        return EXPENSE_CATEGORIES.length - 1;
     }
 
-    private static String expenseCategoryEmoji(String category) {
-        return switch (category == null ? "" : category) {
-            case "Ăn uống" -> "🍜";
-            case "Chỗ ở" -> "🏨";
-            case "Di chuyển" -> "🚗";
-            case "Vé tham quan" -> "🎟️";
-            case "Mua sắm" -> "🛍️";
-            default -> "📦";
-        };
-    }
 
-    private static String inferExpenseCategory(String name) {
-        String f = TravelCatalog.fold(name == null ? "" : name);
-        if (f.contains("an ") || f.contains("com") || f.contains("pho") || f.contains("bun") || f.contains("lau")
-                || f.contains("cafe") || f.contains("ca phe") || f.contains("hai san") || f.contains("nuoc") || f.contains("de nui")) {
-            return "Ăn uống";
-        }
-        if (f.contains("hotel") || f.contains("homestay") || f.contains("khach san") || f.contains("resort")
-                || f.contains("nha nghi") || f.contains("phong")) {
-            return "Chỗ ở";
-        }
-        if (f.contains("xe") || f.contains("ve may bay") || f.contains("tau") || f.contains("xang")
-                || f.contains("grab") || f.contains("taxi")) {
-            return "Di chuyển";
-        }
-        if (f.contains("ve ") || f.contains("cap treo") || f.contains("thuyen") || f.contains("tour") || f.contains("tham quan")) {
-            return "Vé tham quan";
-        }
-        if (f.contains("mua") || f.contains("qua") || f.contains("cho ")) return "Mua sắm";
-        return "Khác";
-    }
+    private void expenses() { expenseSection.show(); }
 
-    private String expenseKey() {
-        return trip.id().isEmpty() ? "expenses" : "expenses:" + trip.id();
-    }
+    private String activityKey(Trip item, int index) { return itinerarySection.activityKey(item, index); }
 
-    private String[] people() {
+    String[] people() {
         return people(trip);
     }
 
-    private String[] people(Trip item) {
-        int count = Math.max(1, item.people());
-        JSONArray custom = savedArray("members:" + item.id());
-        String[] names = new String[count];
-        for (int i = 0; i < count; i++) {
-            String saved = custom.optString(i).trim();
-            if (!saved.isEmpty()) names[i] = saved;
-            else if (item.id().isEmpty() && i < PEOPLE.length) names[i] = PEOPLE[i];
-            else names[i] = i == 0 ? "Bạn" : "Thành viên " + (i + 1);
-        }
-        return names;
+    List<MemberDirectory.Member> tripMembers(Trip item) {
+        if (item == null) return java.util.Collections.emptyList();
+        String[] fallback = item.id().isEmpty() ? PEOPLE : null;
+        return tripRepository.ensureTripMembers(item.id(), storage, Math.max(1, item.people()), fallback);
     }
 
-    private void seedSampleExpensesIfNeeded(int all) {
-        if (!trip.id().isEmpty() || storage.getBoolean("sampleExpensesSeeded", false)) return;
-        try {
-            JSONArray existing = savedArray(expenseKey());
-            JSONArray merged = new JSONArray();
-            merged.put(new JSONObject().put("name", "Thuê xe 3 ngày").put("payer", 3).put("amount", 2_100_000).put("participants", all).put("category", "Di chuyển"));
-            merged.put(new JSONObject().put("name", "Ăn tối dê núi").put("payer", 0).put("amount", 1_250_000).put("participants", all).put("category", "Ăn uống"));
-            merged.put(new JSONObject().put("name", "Homestay 2 đêm").put("payer", 1).put("amount", 3_200_000).put("participants", all).put("category", "Chỗ ở"));
-            for (int i = 0; i < existing.length(); i++) merged.put(existing.get(i));
-            TravelDb.get(this).saveExpenses("", merged);
-            if (writeArray(expenseKey(), merged)) storage.edit().putBoolean("sampleExpensesSeeded", true).apply();
-        } catch (JSONException ignored) {
-            // Keep existing array if seeding fails.
-        }
-    }
-
-    private void loadExpenses() {
-        expenses.clear();
-        int all = (1 << trip.people()) - 1;
-        seedSampleExpensesIfNeeded(all);
-        List<TravelDb.ExpenseRow> dbRows = TravelDb.get(this).loadExpenses(trip.id());
-        for (TravelDb.ExpenseRow row : dbRows) {
-            int participants = row.participants() & all;
-            String cat = row.category().isEmpty() ? inferExpenseCategory(row.name()) : row.category();
-            if (row.payer() >= 0 && row.payer() < trip.people() && row.amount() > 0 && participants != 0) {
-                expenses.add(0, new Expense(row.orderIndex(), row.name(), row.payer(), row.amount(), participants, cat));
-            }
-        }
-    }
-
-    private void editExpense(Expense existing) {
-        LinearLayout fields = column();
-        fields.setPadding(dp(24), dp(8), dp(24), dp(8));
-        ScrollView scroll = new ScrollView(this);
-        scroll.addView(fields);
-        EditText name = field(fields, "Tên khoản chi", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES, 80);
-        EditText amount = field(fields, "Số tiền (₫)", InputType.TYPE_CLASS_NUMBER, 12);
-        if (existing != null) {
-            name.setText(existing.name());
-            amount.setText(Long.toString(existing.amount()));
-        }
-
-        // Quick amount chips
-        LinearLayout quickAmounts = row();
-        long[] presets = {50_000, 100_000, 200_000, 500_000};
-        String[] presetLabels = {"+50k", "+100k", "+200k", "+500k"};
-        for (int i = 0; i < presets.length; i++) {
-            long delta = presets[i];
-            TextView qBtn = action(presetLabels[i], TINT, BLUE, () -> {
-                String raw = amount.getText().toString().replaceAll("[^0-9]", "");
-                long cur = raw.isEmpty() ? 0 : Long.parseLong(raw);
-                amount.setText(Long.toString(cur + delta));
-                amount.setSelection(amount.getText().length());
-            });
-            qBtn.setMinHeight(dp(34));
-            qBtn.setTextSize(12);
-            LinearLayout.LayoutParams qlp = new LinearLayout.LayoutParams(0, -2, 1);
-            if (i < presets.length - 1) qlp.setMarginEnd(dp(4));
-            quickAmounts.addView(qBtn, qlp);
-        }
-        fields.addView(quickAmounts);
-        gap(fields, 10);
-
-        line(fields, "Danh mục", 14, NAVY, true);
-        Spinner catSpinner = new Spinner(this);
-        String[] catLabels = new String[EXPENSE_CATEGORIES.length];
-        for (int i = 0; i < EXPENSE_CATEGORIES.length; i++) {
-            catLabels[i] = expenseCategoryEmoji(EXPENSE_CATEGORIES[i]) + "  " + EXPENSE_CATEGORIES[i];
-        }
-        ArrayAdapter<String> catAdapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, catLabels);
-        catAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        catSpinner.setAdapter(catAdapter);
-        catSpinner.setSelection(existing != null ? expenseCategoryIndex(existing.category()) : 0);
-        fields.addView(catSpinner, new LinearLayout.LayoutParams(-1, dp(46)));
-        gap(fields, 6);
-
-        String[] names = people();
-        line(fields, "Người đã trả", 14, NAVY, true);
-        Spinner payer = new Spinner(this);
-        ArrayAdapter<String> options = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, names);
-        options.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        payer.setAdapter(options);
-        if (existing != null && existing.payer() < names.length) payer.setSelection(existing.payer());
-        fields.addView(payer, new LinearLayout.LayoutParams(-1, dp(46)));
-        line(fields, "Chia đều cho những người đã chọn", 13, MUTED, false);
-        CheckBox[] participants = new CheckBox[names.length];
-        for (int i = 0; i < names.length; i++) {
-            participants[i] = new CheckBox(this);
-            participants[i].setText(names[i]);
-            participants[i].setChecked(existing == null || (existing.participants() & (1 << i)) != 0);
-            fields.addView(participants[i]);
-        }
-        AlertDialog.Builder builder = new AlertDialog.Builder(this)
-                .setTitle(existing == null ? "Thêm khoản chi" : "Chỉnh khoản chi")
-                .setView(scroll).setNegativeButton("Hủy", null).setPositiveButton("Lưu", null);
-        if (existing != null) builder.setNeutralButton("Xóa", null);
-        AlertDialog dialog = builder.create();
-        dialog.setOnShowListener(event -> {
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
-                String title = name.getText().toString().trim();
-                if (title.isEmpty()) {
-                    name.setError("Nhập tên khoản chi");
-                    return;
-                }
-                long value = positiveAmount(amount);
-                if (value == 0) return;
-                int selected = 0;
-                for (int i = 0; i < participants.length; i++) if (participants[i].isChecked()) selected |= 1 << i;
-                if (selected == 0) {
-                    notifyUser("Chọn ít nhất một người để chia.");
-                    return;
-                }
-                try {
-                    JSONArray saved = savedArray(expenseKey());
-                    String chosenCat = EXPENSE_CATEGORIES[catSpinner.getSelectedItemPosition()];
-                    JSONObject obj = new JSONObject().put("name", title).put("payer", payer.getSelectedItemPosition())
-                            .put("amount", value).put("participants", selected).put("category", chosenCat);
-                    if (existing != null && existing.storageIndex() < saved.length()) saved.put(existing.storageIndex(), obj);
-                    else saved.put(obj);
-                    TravelDb.get(this).saveExpenses(trip.id(), saved);
-                    if (!writeArray(expenseKey(), saved)) return;
-                    dialog.dismiss();
-                    showTab(TRIPS);
-                } catch (JSONException error) {
-                    notifyUser("Chưa lưu được khoản chi.");
-                }
-            });
-            if (existing != null) {
-                dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setTextColor(RED);
-                dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(view -> new AlertDialog.Builder(this)
-                        .setTitle("Xóa khoản chi?")
-                        .setMessage("Xóa \"" + existing.name() + "\" (" + money(existing.amount()) + ")?")
-                        .setNegativeButton("Hủy", null)
-                        .setPositiveButton("Xóa", (d, w) -> {
-                            JSONArray saved = savedArray(expenseKey());
-                            if (existing.storageIndex() < saved.length()) {
-                                saved.remove(existing.storageIndex());
-                                TravelDb.get(this).saveExpenses(trip.id(), saved);
-                                if (writeArray(expenseKey(), saved)) {
-                                    dialog.dismiss();
-                                    notifyUser("Đã xóa khoản chi.");
-                                    showTab(TRIPS);
-                                }
-                            }
-                        }).show());
-            }
-        });
-        dialog.show();
-    }
-
-    private long shareOf(Expense expense, int person) {
-        int bit = 1 << person;
-        int selected = expense.participants();
-        if ((selected & bit) == 0) return 0;
-        int size = Integer.bitCount(selected);
-        int position = Integer.bitCount(selected & (bit - 1));
-        return expense.amount() / size + (position < expense.amount() % size ? 1 : 0);
-    }
-
-    private void showSettlement() {
-        String[] people = people();
-        List<ExpenseSettlement.Expense> ledgerRows = new ArrayList<>();
-        for (Expense item : expenses) {
-            ledgerRows.add(new ExpenseSettlement.Expense(item.amount(), item.payer(), item.participants()));
-        }
-        ExpenseSettlement.Result settlement = ExpenseSettlement.calculate(people.length, ledgerRows);
-        ExpenseSettlementDialog.show(this, trip.title(), people, settlement, this::money);
+    String[] people(Trip item) {
+        return MemberDirectory.namesOf(tripMembers(item));
     }
 
     private String accountName() {
@@ -4016,10 +2638,13 @@ public final class MainActivity extends TravelScreen {
         menuRow(3, "Lịch chuyến đi", "", () -> navigate(CALENDAR));
         menuRow(2, "Địa điểm đã lưu", "", this::bookmarks);
         menuRow(10, "Sao lưu & khôi phục", "", this::backupDialog);
+        int pendingSyncCount = tripRepository.countPendingSyncQueue();
+        menuRow(15, "Hàng đợi đồng bộ", pendingSyncCount > 0 ? pendingSyncCount + " chờ gửi" : "Trống",
+                () -> TripGroupDialog.showSyncQueueDialog(this, () -> showTab(MENU)));
         menuHeading("CÀI ĐẶT");
-        menuRow(15, "Giao diện", "Theo thiết bị", () -> menuInfo("Giao diện",
-                "Travel VN tự theo chế độ sáng/tối của Android. Đổi chế độ trong Cài đặt → Màn hình → Giao diện tối."));
+        menuRow(15, "Giao diện", TravelAppearance.label(this), this::chooseAppearance);
         if (loggedIn) menuRow(4, "Hồ sơ và tài khoản", "", this::openAccount);
+        menuRow(17, getString(R.string.action_delete_account_data), "", this::confirmDeleteAccountData);
         menuRow(5, "Thông báo", "", () -> {
             Intent intent = Build.VERSION.SDK_INT >= 26
                     ? new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
@@ -4038,14 +2663,17 @@ public final class MainActivity extends TravelScreen {
                 .setPositiveButton("Mở GitHub", (dialog, which) -> openLink("https://github.com/KHNeJu/App-Travel-Vn")).show());
         menuRow(17, "Quyền riêng tư & điều khoản", "", this::showPrivacyTerms);
         menuRow(16, "Về ứng dụng", "", () -> {
-            TravelDb db = TravelDb.get(this);
+            TravelDb.MigrationReport report = tripRepository.verifyMigrationIntegrity(storage);
             menuInfo("Travel VN", "Phiên bản " + BuildConfig.VERSION_NAME
                     + "\nỨng dụng lập kế hoạch và khám phá du lịch Việt Nam."
-                    + "\n\nCơ sở dữ liệu SQLite (travel_vn.db):"
-                    + "\n• Chuyến đi: " + db.countTable("trips")
-                    + "\n• Hoạt động lịch trình: " + db.countTable("activities")
-                    + "\n• Khoản chi tiêu: " + db.countTable("expenses")
-                    + "\n• Đệm thời tiết Open-Meteo: " + db.countTable("weather_cache") + " khu vực");
+                    + "\n\nCơ sở dữ liệu SQLite (travel_vn.db v4):"
+                    + "\n• Chuyến đi: " + report.tripsInDb() + " (Prefs: " + report.tripsInPrefs() + ")"
+                    + "\n• Thành viên (UUID): " + report.membersMigrated()
+                    + "\n• Hoạt động lịch trình: " + tripRepository.countTable("activities")
+                    + "\n• Khoản chi tiêu: " + report.expensesInDb()
+                    + "\n• Hàng đợi đồng bộ: " + tripRepository.countPendingSyncQueue() + " mục đang chờ"
+                    + "\n• Đệm thời tiết Open-Meteo: " + tripRepository.countTable("weather_cache") + " khu vực"
+                    + "\n• Toàn vẹn migration: " + (report.consistent() ? "OK" : "Cần kiểm tra"));
         });
         menuRow(8, "Nguồn ảnh điểm đến", "", this::photoCredit);
         if (BuildConfig.DEBUG && getString(R.string.travel_backend_url).isEmpty()) {
@@ -4121,7 +2749,7 @@ public final class MainActivity extends TravelScreen {
         footer.setBackgroundColor(WHITE);
         footer.setElevation(dp(4));
         footer.setPadding(dp(16), dp(10), dp(16), dp(3));
-        footer.addView(action("Tạo tài khoản miễn phí", 0xFF1267D8, WHITE, () -> openAccount("signup")));
+        footer.addView(action("Tạo tài khoản miễn phí", 0xFF1267D8, Color.WHITE, () -> openAccount("signup")));
         footer.addView(action("Đã có tài khoản?  Đăng nhập", WHITE, BLUE, this::openAccount));
         root.addView(footer);
     }
@@ -4130,8 +2758,56 @@ public final class MainActivity extends TravelScreen {
         new AlertDialog.Builder(this).setTitle(title).setMessage(message).setPositiveButton("Đóng", null).show();
     }
 
+    private void chooseAppearance() {
+        String current = TravelAppearance.mode(this);
+        String[] modes = {"Theo thiết bị", "Sáng", "Tối"};
+        String[] values = {"system", "light", "dark"};
+        int selected = current.equals("light") ? 1 : current.equals("dark") ? 2 : 0;
+        new AlertDialog.Builder(this).setTitle("Giao diện")
+                .setSingleChoiceItems(modes, selected, (dialog, which) -> {
+                    TravelAppearance.setMode(this, values[which]);
+                    dialog.dismiss();
+                    recreate();
+                })
+                .setNegativeButton("Đóng", null).show();
+    }
+
+    private void confirmDeleteAccountData() {
+        new AlertDialog.Builder(this)
+                .setTitle("Xóa dữ liệu tài khoản?")
+                .setMessage("Thao tác này sẽ:\n• Xóa toàn bộ chuyến đi, lịch trình, chi tiêu, nhật ký và nhắc lịch trên thiết bị này.\n• Nếu có kết nối máy chủ: xóa các chuyến đi riêng của bạn và chuyển quyền chủ chuyến của các chuyến đi nhóm sang thành viên khác (không làm mất dữ liệu của người khác).")
+                .setNegativeButton("Hủy", null)
+                .setPositiveButton("Xóa dữ liệu", (d, w) -> {
+                    notifyUser("Đang xóa dữ liệu tài khoản…");
+                    new Thread(() -> {
+                        String cloudMsg = "";
+                        if (TravelCloud.available(this)) {
+                            GroupSyncClient.SyncOutcome out = GroupSyncClient.deleteAccountData(this);
+                            cloudMsg = out.message();
+                        }
+                        for (Trip t : new ArrayList<>(trips)) {
+                            if (!t.id().isEmpty()) TripReminder.cancelAndRemove(this, t.id());
+                        }
+                        storage.edit().clear().apply();
+                        tripRepository.syncFromPreferences(storage);
+                        TravelCloud.signOut(this);
+                        String finalMsg = cloudMsg.isEmpty()
+                                ? "Đã xóa toàn bộ dữ liệu trên thiết bị."
+                                : cloudMsg + " Đã làm sạch dữ liệu trên thiết bị.";
+                        runOnUiThread(() -> {
+                            if (isFinishing() || isDestroyed()) return;
+                            trip = null;
+                            reloadTrips();
+                            notifyUser(finalMsg);
+                            showTab(MENU);
+                        });
+                    }, "travel-delete-account-data").start();
+                })
+                .show();
+    }
+
     private void backupDialog() {
-        String[] options = {"Xuất toàn bộ sao lưu (.json)", "Nhập sao lưu hoặc chuyến đi (.json)"};
+        String[] options = {"Xuất toàn bộ sao lưu (.json, kèm ảnh nhật ký & tài liệu)", "Nhập sao lưu hoặc chuyến đi (.json)"};
         new AlertDialog.Builder(this).setTitle("Sao lưu & khôi phục")
                 .setItems(options, (dialog, which) -> {
                     if (which == 0) startExportFull();
@@ -4185,17 +2861,30 @@ public final class MainActivity extends TravelScreen {
         new Thread(() -> {
             try {
                 JSONObject payload = exportTripId.isEmpty()
-                        ? TripBackup.exportFull(storage)
-                        : TripBackup.exportSingleTrip(storage, exportTripId);
+                        ? TripBackup.exportFull(this, storage)
+                        : TripBackup.exportSingleTrip(this, storage, exportTripId);
                 TripBackup.writeToUri(this, uri, payload);
+                int omittedPhotos = payload.optInt("journalPhotosOmitted", 0);
+                int omittedDocs = payload.optInt("documentsOmitted", 0);
+                String summary = TripBackup.formatExportSummary(payload, exportTripId.isEmpty());
                 runOnUiThread(() -> {
                     if (!isFinishing() && !isDestroyed()) {
-                        notifyUser(exportTripId.isEmpty() ? "Đã xuất bản sao lưu." : "Đã xuất tệp chuyến đi.");
+                        if (omittedPhotos > 0 || omittedDocs > 0) {
+                            new AlertDialog.Builder(this)
+                                    .setTitle("Hoàn tất sao lưu (có mục bị bỏ qua)")
+                                    .setMessage(summary)
+                                    .setPositiveButton("Đã hiểu", null)
+                                    .show();
+                        } else {
+                            notifyUser(summary);
+                        }
                     }
                 });
             } catch (Exception error) {
+                String msg = error.getMessage() != null && !error.getMessage().isEmpty()
+                        ? error.getMessage() : "Chưa xuất được tệp sao lưu.";
                 runOnUiThread(() -> {
-                    if (!isFinishing() && !isDestroyed()) notifyUser("Chưa xuất được tệp sao lưu.");
+                    if (!isFinishing() && !isDestroyed()) notifyUser(msg);
                 });
             }
         }, "travel-export-backup").start();
@@ -4217,22 +2906,31 @@ public final class MainActivity extends TravelScreen {
                     new AlertDialog.Builder(this).setTitle(title).setMessage(message)
                             .setNegativeButton("Hủy", null)
                             .setPositiveButton(single ? "Nhập chuyến" : "Khôi phục", (d, w) -> {
-                                try {
-                                    TripBackup.ImportResult imported = TripBackup.applyImport(storage, preview);
-                                    TravelDb.get(this).syncFromPrefs(storage);
-                                    reloadTrips();
-                                    trip = null;
-                                    notifyUser(imported.message());
-                                    navigate(TRIPS);
-                                } catch (JSONException error) {
-                                    notifyUser("Không áp dụng được dữ liệu từ tệp này.");
-                                }
+                                new Thread(() -> {
+                                    try {
+                                        TripBackup.ImportResult imported = TripBackup.applyImport(this, storage, preview);
+                                        tripRepository.syncFromPreferences(storage);
+                                        runOnUiThread(() -> {
+                                            if (isFinishing() || isDestroyed()) return;
+                                            reloadTrips();
+                                            trip = null;
+                                            notifyUser(imported.message());
+                                            navigate(TRIPS);
+                                        });
+                                    } catch (JSONException error) {
+                                        runOnUiThread(() -> {
+                                            if (!isFinishing() && !isDestroyed()) notifyUser("Không áp dụng được dữ liệu từ tệp này.");
+                                        });
+                                    }
+                                }, "travel-import-restore").start();
                             }).show();
                 });
             } catch (Exception error) {
+                String detail = error.getMessage() != null && !error.getMessage().isEmpty()
+                        ? error.getMessage() : "Tệp không hợp lệ hoặc không đọc được.";
                 runOnUiThread(() -> {
                     if (!isFinishing() && !isDestroyed()) {
-                        notifyUser("Tệp không hợp lệ hoặc không đọc được.");
+                        notifyUser(detail);
                     }
                 });
             }
@@ -4363,7 +3061,7 @@ public final class MainActivity extends TravelScreen {
         }
     }
 
-    private long positiveAmount(EditText input) {
+    long positiveAmount(EditText input) {
         String value = input.getText().toString();
         if (value.matches("[0-9]{1,12}")) {
             long amount = Long.parseLong(value);
@@ -4377,7 +3075,7 @@ public final class MainActivity extends TravelScreen {
         return numbers.format(value) + " ₫";
     }
 
-    private void heading(String label, String title) {
+    void heading(String label, String title) {
         line(content, label, 12, BLUE, true).setLetterSpacing(0.12f);
         gap(content, 4);
         line(content, title, 28, NAVY, true);
@@ -4422,6 +3120,8 @@ public final class MainActivity extends TravelScreen {
         input.setId(View.generateViewId());
         label.setLabelFor(input.getId());
         input.setHint(hint);
+        input.setTextColor(NAVY);
+        input.setHintTextColor(MUTED);
         input.setInputType(type);
         input.setSingleLine();
         GradientDrawable surface = rounded(WHITE, 18);

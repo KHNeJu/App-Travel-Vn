@@ -40,6 +40,23 @@ public class ExpenseSettlementTest {
         throw new AssertionError("expected invalid group size to be rejected");
     }
 
+    @Test
+    public void minRequiredPeopleTracksBothPayerAndHighestParticipantBit() {
+        int min = ExpenseSettlement.minRequiredPeople(List.of(
+                new ExpenseSettlement.Expense(300_000, 0, 0b1001), // person index 3 participates -> needs >= 4
+                new ExpenseSettlement.Expense(150_000, 1, 0b0011)
+        ));
+        assertEquals(4, min);
+    }
+
+    @Test
+    public void sanitizeParticipantsTrimsOutOfRangeBitsAndFallsBackToPayer() {
+        // Mask has bit 3 (index 3) only, resized to 2 members with payer 1 -> fallback to payer bit (0b10)
+        assertEquals(0b10, ExpenseSettlement.sanitizeParticipants(0b1000, 2, 1));
+        // Mask has bits 0 and 3, resized to 3 members -> keeps bit 0 (0b001)
+        assertEquals(0b001, ExpenseSettlement.sanitizeParticipants(0b1001, 3, 0));
+    }
+
     private static List<Long> asList(long[] values) {
         return java.util.Arrays.stream(values).boxed().toList();
     }

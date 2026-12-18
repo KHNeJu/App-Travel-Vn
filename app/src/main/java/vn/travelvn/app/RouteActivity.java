@@ -38,13 +38,14 @@ import java.util.List;
 import java.util.Locale;
 
 public final class RouteActivity extends Activity {
-    private static final int INK = 0xFF102746;
-    private static final int BLUE = 0xFF265FC4;
-    private static final int MUTED = 0xFF52647E;
-    private static final int PALE = 0xFFEAF1FF;
-    private static final int PAGE = 0xFFF5F7FC;
-    private static final int BORDER = 0xFFE2E8F2;
-    private static final int WHITE = Color.WHITE;
+    private static final int LOCATION_PERMISSION_REQUEST = 71;
+    static int INK = 0xFF102746;
+    static int BLUE = 0xFF265FC4;
+    static int MUTED = 0xFF52647E;
+    static int PALE = 0xFFEAF1FF;
+    static int PAGE = 0xFFF5F7FC;
+    static int BORDER = 0xFFE2E8F2;
+    static int WHITE = Color.WHITE;
     private static final String LOCAL = "travelvn.local";
     private static final String MAP_PAGE = "https://" + LOCAL + "/route/index.html";
     private JSONArray days;
@@ -63,14 +64,19 @@ public final class RouteActivity extends Activity {
     private TextView optimizeBtn;
     private TextView detailedMode;
     private TextView compactMode;
+    private TextView locationButton;
     private TextView summary;
     private TextView directions;
     private final List<LinearLayout> stopCards = new ArrayList<>();
     private final List<Integer> stopNumbers = new ArrayList<>();
+    private double userLat = Double.NaN;
+    private double userLon = Double.NaN;
+    private boolean pendingLocationPermission;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        TravelAppearance.apply(this);
         destination = getIntent().getStringExtra("destination");
         String title = getIntent().getStringExtra("title");
         String rawTripId = getIntent().getStringExtra("tripId");
@@ -113,8 +119,11 @@ public final class RouteActivity extends Activity {
         header.addView(back, new LinearLayout.LayoutParams(dp(47), dp(48)));
         LinearLayout heading = column();
         heading.addView(text("Lộ trình chuyến đi", 19, INK, true));
-        heading.addView(text(title == null ? destination : title, 12, 0xFF52647E, false));
+        heading.addView(text(title == null ? destination : title, 12, MUTED, false));
         header.addView(heading, new LinearLayout.LayoutParams(0, -2, 1));
+        locationButton = button("📍 Gần tôi", PALE, BLUE, this::showUserLocation);
+        locationButton.setContentDescription("Hiện vị trí hiện tại trên bản đồ");
+        header.addView(locationButton);
         root.addView(header);
         HorizontalScrollView strip = new HorizontalScrollView(this);
         strip.setHorizontalScrollBarEnabled(false);
@@ -173,6 +182,7 @@ public final class RouteActivity extends Activity {
                 if (MAP_PAGE.equals(url)) {
                     loaded = true;
                     renderMap();
+                    renderUserLocation();
                 }
             }
         });
@@ -248,7 +258,7 @@ public final class RouteActivity extends Activity {
             badge.setGravity(Gravity.CENTER);
             GradientDrawable circle = new GradientDrawable();
             circle.setShape(GradientDrawable.OVAL);
-            circle.setColor(mapped ? INK : 0xFFE3E9F3);
+            circle.setColor(mapped ? INK : BORDER);
             badge.setBackground(circle);
             LinearLayout.LayoutParams badgeParams = new LinearLayout.LayoutParams(dp(28), dp(28));
             badgeParams.setMarginEnd(dp(10));
@@ -415,6 +425,43 @@ public final class RouteActivity extends Activity {
         } catch (JSONException error) {
             summary.setText("Chưa đọc được dữ liệu bản đồ.");
         }
+    }
+
+    private void showUserLocation() {
+        if (!LocationHelper.hasPermission(this)) {
+            pendingLocationPermission = true;
+            requestPermissions(new String[]{android.Manifest.permission.ACCESS_FINE_LOCATION,
+                    android.Manifest.permission.ACCESS_COARSE_LOCATION}, LOCATION_PERMISSION_REQUEST);
+            return;
+        }
+        locationButton.setEnabled(false);
+        locationButton.setText("Đang lấy vị trí…");
+        LocationHelper.requestSingleFix(this, coords -> {
+            if (isFinishing() || isDestroyed()) return;
+            locationButton.setEnabled(true);
+            locationButton.setText("📍 Gần tôi");
+            if (coords == null) {
+                Toast.makeText(this, "Chưa lấy được vị trí. Hãy bật GPS rồi thử lại.", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            userLat = coords.lat();
+            userLon = coords.lon();
+            renderUserLocation();
+        });
+    }
+
+    private void renderUserLocation() {
+        if (!loaded || map == null || !Double.isFinite(userLat) || !Double.isFinite(userLon)) return;
+        map.evaluateJavascript(String.format(Locale.US,
+                "if (window.setUserLocation) window.setUserLocation(%.7f,%.7f);", userLat, userLon), null);
+    }
+
+    @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode != LOCATION_PERMISSION_REQUEST || !pendingLocationPermission) return;
+        pendingLocationPermission = false;
+        if (LocationHelper.hasPermission(this)) showUserLocation();
+        else Toast.makeText(this, "Cần cấp quyền vị trí để hiện chấm GPS trên bản đồ.", Toast.LENGTH_SHORT).show();
     }
 
     private String query(JSONObject stop) {

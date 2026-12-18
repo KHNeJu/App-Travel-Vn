@@ -19,6 +19,8 @@ public final class ProvinceActivity extends TravelScreen {
     static final String[] CATEGORIES = {"Ăn uống", "Thắng cảnh", "Địa danh", "Du lịch", "Mua sắm", "Cà phê", "Lịch sử", "Chỗ ở"};
     private static final int[] CATEGORY_COLORS = {0xFFFFEEE3, 0xFFE5F5ED, 0xFFE6EFFF, 0xFFF0EAFF,
             0xFFFFECF1, 0xFFF5ECE4, 0xFFFFF3D5, 0xFFE3F4F7};
+    private static final int[] CATEGORY_COLORS_DARK = {0xFF33261F, 0xFF1D3329, 0xFF1E2D45, 0xFF2B2440,
+            0xFF38222A, 0xFF302721, 0xFF332C1C, 0xFF1C3036};
     static final String[] PROVINCES = {
             "An Giang", "Bà Rịa - Vũng Tàu", "Bắc Giang", "Bắc Kạn", "Bạc Liêu", "Bắc Ninh", "Bến Tre", "Bình Định",
             "Bình Dương", "Bình Phước", "Bình Thuận", "Cà Mau", "Cần Thơ", "Cao Bằng", "Đà Nẵng", "Đắk Lắk",
@@ -92,7 +94,8 @@ public final class ProvinceActivity extends TravelScreen {
             LinearLayout row = new LinearLayout(this);
             for (int j = i; j < i + 2; j++) {
                 String item = CATEGORIES[j];
-                TextView tile = button(item + "  ›", CATEGORY_COLORS[j], INK, () -> results(item));
+                int tileFill = TravelAppearance.isDark(this) ? CATEGORY_COLORS_DARK[j] : CATEGORY_COLORS[j];
+                TextView tile = button(item + "  ›", tileFill, INK, () -> results(item));
                 tile.setMinHeight(dp(71));
                 LinearLayout.LayoutParams place = new LinearLayout.LayoutParams(0, -2, 1);
                 place.setMargins(dp(3), 0, dp(3), dp(8));

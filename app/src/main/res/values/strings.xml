@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tab_home">Trang chủ</string>
+    <string name="tab_explore">Khám phá</string>
+    <string name="tab_memories">Kỷ niệm</string>
+    <string name="tab_menu">Menu</string>
+    <string name="action_sync_now">Đồng bộ</string>
+    <string name="action_join_code">Nhập mã mời</string>
+    <string name="action_create_trip">+ Tạo chuyến đi mới</string>
+    <string name="action_delete_account_data">Xóa dữ liệu tài khoản</string>
+    <string name="status_offline_saved">Ngoại tuyến · Dữ liệu lưu trên thiết bị</string>
+    <string name="status_synced">Đã đồng bộ</string>
+    <string name="status_conflict">Xung đột phiên bản · Bấm xử lý</string>
+</resources>

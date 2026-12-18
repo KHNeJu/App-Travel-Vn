@@ -4,3 +4,4 @@
 node_modules/
 *.iml
 local.properties
+.github/

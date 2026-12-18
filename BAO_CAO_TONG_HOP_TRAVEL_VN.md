@@ -51,26 +51,31 @@ Tổng cộng có **20 lượt trao đổi** xuyên suốt quá trình cải ti�
 
 ### 2.2. Cấu trúc mã nguồn hiện tại
 
-#### Ứng dụng Android (`app/src/main/java/vn/travelvn/app/` — 33 tệp Java, ~12.174 dòng)
+#### Ứng dụng Android (`app/src/main/java/vn/travelvn/app/` — 37 tệp Java, 12.723 dòng)
 
 | Tệp | Số dòng | Vai trò chính |
 | --- | ---: | --- |
-| `MainActivity.java` | 4.467 | Trung tâm điều hướng và các màn chính; wizard tạo chuyến đã chuyển sang `TripWizardSection`, các màn lịch trình, chi tiêu, hành lý, nhật ký, tài liệu và sao lưu/khôi phục vẫn còn ở đây. |
+| `MainActivity.java` | 3.004 | Trung tâm điều hướng; wizard, lịch trình, chi tiêu, nhật ký/hành lý và mở rộng chi tiết địa điểm đã được chuyển sang các section riêng. |
 | `TripWizardController.java` | 94 | Quản lý state bản nháp 5 bước, điều hướng, tính số ngày và save/restore khi Activity được tạo lại. |
-| `TripWizardSection.java` | 1.043 | Dựng giao diện wizard 5 bước, chọn điểm đến/ngày/ngân sách/địa điểm/đặc sản và chỗ ở; gọi controller để lưu state. |
+| `TripWizardSection.java` | 769 | Dựng giao diện wizard 5 bước, chọn điểm đến/ngày/ngân sách/địa điểm/đặc sản và chỗ ở; gọi controller để lưu state. |
+| `PlaceDetailExpander.java` | 382 | Mở rộng thông tin/đánh giá địa điểm và tải ảnh tham khảo Commons có ghi tác giả, giấy phép; dùng lại ở wizard và Khám phá, tự nạp ảnh đã lưu trong cache. |
+| `ItinerarySection.java` | 647 | Màn lịch trình theo ngày, trạng thái đã đi, gợi ý hoạt động, dự báo thời tiết và mở bản đồ tuyến. |
+| `ExpenseSection.java` | 361 | Chi tiêu, biểu đồ danh mục, lọc và thêm/sửa/xóa khoản chi; gọi luồng quyết toán dùng chung. |
+| `JournalAndPackingSection.java` | 648 | Nhật ký và ảnh, hành lý, tài liệu chuyến đi; `MainActivity` giữ phần điều hướng và nhận kết quả chọn ảnh. |
 | `ItineraryPlanner.java` | 55 | Quy tắc chọn hoạt động theo ngày, bỏ điểm đã lên lịch và giữ tọa độ của các gợi ý. |
 | `TripTimeline.java` | 50 | Phân nhóm chuyến đang đi/sắp đi/chưa đặt ngày/đã hoàn tất và tính ngày hiện tại, ngày còn lại. |
-| `ExpenseSettlementDialog.java` | 101 | Trình bày bảng quyết toán và chia sẻ giao dịch; nhận kết quả từ `ExpenseSettlement`, không sở hữu dữ liệu chi tiêu. |
+| `ExpenseSettlementDialog.java` | 125 | Trình bày bảng quyết toán và chia sẻ giao dịch; nhận kết quả từ `ExpenseSettlement`, thẻ bo góc đồng bộ giao diện. |
 | `ExpenseSettlement.java` | 62 | Chia đều số tiền và tính các giao dịch chuyển tối thiểu, độc lập với giao diện. |
 | `TripRepository.java` | 49 | Ranh giới đọc/ghi chuyến đi và di chuyển dữ liệu legacy sang SQLite. |
 | `RouteOptimizer.java` | 92 | Thuật toán Nearest-Neighbor + 2-opt độc lập giao diện. |
 | `PlaceFeed.java` | 835 | Tải và hiển thị danh sách địa điểm online (Google Places) hoặc offline (`PlaceIndex`), trang chi tiết địa điểm, gợi ý đặc sản vùng miền, chỗ ở gần đó, lưu điểm & đánh giá. |
 | `RegionalGuide.java` | 685 | Cẩm nang **đủ 63 tỉnh thành + 7 thành phố du lịch**: món đặc sản + giá tham khảo VNĐ, khung giá nhà nghỉ/khách sạn, mẹo chọn khu vực, nhận diện loại quán & tạo thực đơn/hạng phòng mẫu (`placeDetails`, `describePlace`). |
 | `AssistantActivity.java` | 556 | Giao diện Trợ lý AI theo từng chuyến đi, lưu lịch sử hội thoại (`chat:<tripId>`), tạo nút bấm `+ Tên địa điểm` để thêm thẳng vào lịch trình. |
-| `RouteActivity.java` | 543 | Màn hình bản đồ lộ trình theo ngày, phóng to & làm nổi bật ghim khi chọn điểm dừng, tính quãng đường OSRM, tối ưu thứ tự ghé thăm (2-opt) và mở Google Maps. |
+| `RouteActivity.java` | 541 | Màn hình bản đồ lộ trình theo ngày, vị trí GPS “Gần tôi”, phóng to & làm nổi bật ghim khi chọn điểm dừng, tính quãng đường OSRM, tối ưu thứ tự ghé thăm (2-opt) và mở Google Maps. |
 | `AccountActivity.java` | 376 | Đăng ký, đăng nhập Email/Password (Firebase Auth), quên mật khẩu, cấu hình máy chủ thử nghiệm. |
 | `PlaceIndex.java` | 354 | Chỉ mục tìm kiếm trong bộ nhớ cho `places-vn.tsv`, gộp tỉnh ↔ thành phố du lịch, tính tâm khu vực, tìm điểm gần nhất theo bán kính (`nearest`) và xếp hạng thông minh. |
-| `TripBackup.java` | 268 | Xuất/nhập sao lưu toàn bộ dữ liệu hoặc chia sẻ từng chuyến đi dưới dạng `.json` (gồm lịch trình, trạng thái hoàn thành, chi tiêu, hành lý, thành viên, nhật ký, tọa độ, đánh giá). |
+| `TripBackup.java` | 400 | Xuất/nhập sao lưu toàn bộ dữ liệu hoặc chia sẻ từng chuyến đi dưới dạng `.json`; đính kèm ảnh nhật ký Base64 có giới hạn, khôi phục ảnh bằng tên tệp mới và kiểm tra định dạng JPEG. |
+| `TravelAppearance.java` | 68 | Lưu lựa chọn Theo thiết bị/Sáng/Tối và cập nhật bảng màu cho các giao diện tự dựng trong ứng dụng. |
 | `LocalTravelGuide.java` | 241 | Bộ trả lời AI ngoại tuyến theo ngữ cảnh chuyến đi, lịch trình, chi tiêu, hành lý và dữ liệu 70 khu vực. |
 | `TravelCloud.java` | 175 | Giao tiếp HTTP với backend `/api/chat`, `/api/places` và phiên Firebase Auth. |
 | `ProvinceActivity.java` | 144 | Màn khám phá nhanh theo tỉnh/thành và tải ảnh điểm đến. |
@@ -129,7 +134,7 @@ Tổng cộng có **20 lượt trao đổi** xuyên suốt quá trình cải ti�
 Các hạng mục cần cải thiện được xếp theo thứ tự ưu tiên từ **P0 (quan trọng nhất về kỹ thuật)** đến **P3 (nâng tầm sản phẩm & phát hành)**:
 
 ### P0 — Kiến trúc mã nguồn, Lưu trữ & Kiểm thử (Quan trọng nhất để dễ bảo trì)
-1. **Tách nhỏ `MainActivity.java` (số liệu ban đầu 5.235 dòng; hiện 4.467 dòng):**
+1. **Tách nhỏ `MainActivity.java` (số liệu ban đầu 5.235 dòng; hiện 3.004 dòng):**
    - *Vấn đề:* Toàn bộ 10+ màn hình, hộp thoại và xử lý dữ liệu đang dồn trong một file duy nhất, dễ gây trùng lặp code và khó mở rộng khi làm việc nhóm.
    - *Hướng cải thiện:* Tách theo module rõ ràng: `TripRepository` (đọc/ghi dữ liệu), `WizardController`, `ItinerarySection`, `ExpenseSection`, `ExploreSection`, `CalendarSection`, `PlaceCardHelper`.
 2. **Nâng cấp lưu trữ từ `SharedPreferences` sang cơ sở dữ liệu SQLite:**
@@ -202,19 +207,20 @@ Phần 3 là lộ trình lập trước đó; một số việc nay đã có tro
 
 | Ưu tiên | Hạng mục | Trạng thái sau rà soát |
 | --- | --- | --- |
-| P0 | Tách `MainActivity.java` | **Đang làm một phần.** Đã chuyển lưu chuyến sang `TripRepository`; tách thuật toán tuyến (`RouteOptimizer`), chia công nợ (`ExpenseSettlement`), gợi ý ngày (`ItineraryPlanner`), phân loại timeline (`TripTimeline`), hộp thoại quyết toán (`ExpenseSettlementDialog`), state wizard (`TripWizardController`) và giao diện wizard 5 bước (`TripWizardSection`). `MainActivity` hiện còn 4.467 dòng; các màn lịch trình, chi tiêu, khám phá và tiện ích vẫn cần tách tiếp. |
+| P0 | Tách `MainActivity.java` | **Đã tách thêm, còn phần cần làm.** Bên cạnh `TripRepository`, `RouteOptimizer`, `ExpenseSettlement`, `ItineraryPlanner`, `TripTimeline` và wizard, đã tách `ItinerarySection`, `ExpenseSection`, `JournalAndPackingSection` và `PlaceDetailExpander` dùng chung. `MainActivity` giảm còn 3.004 dòng; khám phá, lịch, tài khoản và một số tiện ích vẫn còn ở Activity. |
 | P0 | Lưu trữ SQLite & di chuyển dữ liệu | **Đã mở rộng, chưa loại bỏ lớp tương thích.** Có bảng `trips`, `activities`, `done_stops`, `expenses`, `weather_cache`, `packing_items`, `journal_entries`, `reviews` và di chuyển từ SharedPreferences. App hiện vẫn đọc/ghi SharedPreferences song song cho nhiều luồng để giữ tương thích backup; chưa thể coi là chuyển hoàn toàn sang SQLite chuẩn hóa. |
 | P0 | Kiểm thử Android | **Đã bổ sung và chạy 22 unit tests.** Bao gồm tối ưu tuyến đường, chia công nợ, lịch trình ngày, phân loại timeline, dữ liệu lõi, xếp hạng địa điểm, backup và chọn ngày dự báo; `:app:testDebugUnitTest` đã thành công. Chưa có kiểm thử giao diện/device cho toàn luồng. |
 | P1 | Thời tiết theo ngày | **Đã có.** Có gọi Open-Meteo, cache, hiển thị trong lịch; chỉ ghép dự báo với đúng ngày, ngày ngoài khoảng dự báo không bị gán nhầm dự báo đầu kỳ. |
-| P1 | GPS gần tôi | **Đã có.** Xin vị trí tùy chọn và lấy một lần khi tính khoảng cách; thiết bị cần cấp quyền và bật nhà cung cấp vị trí. |
+| P1 | GPS gần tôi | **Đã có ở bản đồ tuyến.** Nút “Gần tôi” xin quyền vị trí khi cần, lấy vị trí hiện tại và đặt dấu vị trí người dùng trên bản đồ; thiết bị cần bật dịch vụ vị trí. |
 | P1 | Dự toán chuyến đi | **Đã có.** Kiểm tra hiện trạng trong wizard/chi tiết chuyến; giá là ước lượng tham khảo. |
 | P1 | Dữ liệu địa điểm/Places | **Đã có cục bộ và tích hợp tùy chọn.** Tệp hiện có 10.396 dòng; backend Google Places có TTL cache 15 phút, giới hạn 15 yêu cầu/phút và tối đa 2 yêu cầu đồng thời trong một tiến trình. Dữ liệu ngoài phụ thuộc API key, hạn mức và cấu hình backend; không đồng nghĩa mọi điểm offline đều có ảnh/đánh giá thật. |
-| P1 | Ảnh cho địa điểm | **Đã thêm tìm ảnh theo yêu cầu.** Hiện APK có 52 ảnh đóng gói. Chi tiết địa điểm nay có nút tìm trên Wikimedia Commons, lọc giấy phép CC BY/CC BY-SA/CC0/Public Domain, ghi công và cache ảnh trên máy. Ảnh không được tải hàng loạt sẵn: API Commons trả 403 từ môi trường build hiện tại, nên lượt này không thể nhập thêm tệp ảnh offline. |
+| P1 | Ảnh cho địa điểm | **Đã gắn vào chi tiết wizard và Khám phá.** `PlaceDetailExpander` hiển thị ảnh đóng gói nếu có, tự tải ảnh Commons đã cache và cho tìm ảnh mới theo yêu cầu; kèm tác giả/giấy phép. Cần kết nối mạng khi tìm ảnh chưa có trong cache. Hiện APK có 52 ảnh đóng gói. |
+| P1 | Sao lưu ảnh nhật ký | **Đã bổ sung vào tệp JSON.** Mỗi ảnh tối đa 1,5 MB, tổng ảnh tối đa 20 MB trong một lần xuất; tệp nhập giới hạn 32 MB. Ảnh vượt giới hạn được nêu rõ khi xuất, và ảnh hợp lệ được tạo lại với tên tệp mới khi khôi phục. |
 | P2 | Đồng bộ cloud/cộng tác | **Chưa triển khai.** Firebase hiện dùng cho xác thực; dữ liệu chuyến vẫn lưu riêng trên thiết bị và chia sẻ thủ công bằng backup. Cần thiết kế lưu trữ, phân quyền, xung đột và quy tắc bảo mật trước khi bật đồng bộ. |
 | P2 | Google/Apple Sign-In | **Đã xử lý phần giao diện gây hiểu nhầm.** App chỉ hiển thị phương thức email/khách; OAuth chưa có vì cần client ID, cấu hình nhà cung cấp và kiểm tra redirect. |
 | P2 | Nhắc lịch & PDF | **Đã có trong app.** Nhắc chuyến đi bằng `AlarmManager`/notification; xuất lịch và tóm tắt chi tiêu bằng PDF. Quyền thông báo phụ thuộc Android/thiết lập người dùng. |
 | P3 | Hiệu năng danh sách/ảnh | **Đã tối ưu một phần.** Danh sách Khám phá tải theo trang; ảnh có giới hạn kích thước/`inSampleSize` và cache. Một số màn hình vẫn dựng view thủ công, chưa chuyển toàn bộ sang adapter tái sử dụng. |
-| P3 | Dark Mode/tiếng Anh | **Dark mode theo thiết bị đã có ở mức cơ bản.** Một số màn hình còn dùng màu cứng nên cần kiểm tra và hoàn thiện từng màn; giao diện hiện chỉ có tiếng Việt, chưa có bản dịch tiếng Anh. |
+| P3 | Dark Mode/tiếng Anh | **Đã có chọn Theo thiết bị/Sáng/Tối trong Menu** và bảng màu tối cho giao diện tự dựng. Một số chi tiết dùng màu cứng hoặc hộp thoại hệ thống vẫn cần rà soát trực quan trên thiết bị. Giao diện hiện chỉ có tiếng Việt. |
 | P3 | Release, pháp lý và hosting | **Đã cấu hình một phần.** Release bật R8/minify và shrink resources; cấu hình ký chỉ hoạt động khi chủ dự án cung cấp keystore/mật khẩu qua Gradle properties hoặc biến môi trường. Chưa có keystore, backend HTTPS/domain production, trang chính sách pháp lý công khai hoặc thông tin đơn vị/email hỗ trợ. |
 
 ### Thông tin quyền riêng tư trong ứng dụng

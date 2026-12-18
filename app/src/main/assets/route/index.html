@@ -90,7 +90,7 @@
     const position = [lat, lon];
     if (!userMarker) {
       userMarker = L.circleMarker(position, {
-        radius: 9, color: '#ffffff', weight: 3, fillColor: '#dc3f45', fillOpacity: 1
+        radius: 9, color: '#ffffff', weight: 3, fillColor: '#1769ff', fillOpacity: 1
       }).bindPopup('Vị trí hiện tại').addTo(map);
     } else {
       userMarker.setLatLng(position);

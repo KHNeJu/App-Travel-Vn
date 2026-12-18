@@ -37,11 +37,12 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public final class AssistantActivity extends Activity {
-    private static final int INK = 0xFF112747;
+    private int INK = 0xFF112747;
     private static final int PURPLE = 0xFF6D4DF6;
-    private static final int PALE = 0xFFF0EDFF;
-    private static final int MUTED = 0xFF58677E;
-    private static final int WHITE = Color.WHITE;
+    private int PALE = 0xFFF0EDFF;
+    private int PAGE = 0xFFF5F7FC;
+    private int MUTED = 0xFF58677E;
+    private int WHITE = Color.WHITE;
     private static final Pattern PLAN_DAY = Pattern.compile("\\bngay ([1-9][0-9]?)\\b");
     private final List<Turn> history = new ArrayList<>();
     private final List<JSONObject> savedLog = new ArrayList<>();
@@ -65,7 +66,14 @@ public final class AssistantActivity extends Activity {
 
     @Override
     public void onCreate(Bundle state) {
+        TravelAppearance.applyTheme(this);
         super.onCreate(state);
+        TravelAppearance.apply(this);
+        INK = TravelScreen.INK;
+        PALE = TravelScreen.PALE;
+        PAGE = TravelScreen.PAGE;
+        MUTED = TravelScreen.MUTED;
+        WHITE = TravelScreen.WHITE;
         storage = getSharedPreferences("travel-vn", MODE_PRIVATE);
         context = getIntent().getStringExtra("trip");
         if (context == null) context = "";
@@ -255,13 +263,13 @@ public final class AssistantActivity extends Activity {
     private void suggestions(String title, String[][] items) {
         LinearLayout card = column();
         card.setPadding(dp(12), dp(9), dp(12), dp(5));
-        card.setBackground(round(0xFFF6F8FD, 22));
+        card.setBackground(round(PAGE, 22));
         LinearLayout.LayoutParams place = new LinearLayout.LayoutParams(-1, -2);
         place.topMargin = dp(12);
         welcome.addView(card, place);
         card.addView(label(title, 14, PURPLE, true));
         for (String[] item : items) {
-            TextView row = button(item[0] + "  ↗", 0xFFF6F8FD, INK, () -> suggest(item[1]));
+            TextView row = button(item[0] + "  ↗", PAGE, INK, () -> suggest(item[1]));
             row.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
             card.addView(row);
         }
@@ -492,7 +500,7 @@ public final class AssistantActivity extends Activity {
     private LinearLayout bubble(String value, boolean user) {
         LinearLayout card = column();
         card.setPadding(dp(12), dp(10), dp(12), dp(10));
-        card.setBackground(round(user ? PALE : 0xFFF5F7FC, 18));
+        card.setBackground(round(user ? TravelScreen.PALE : PAGE, 18));
         LinearLayout.LayoutParams place = new LinearLayout.LayoutParams(user ? -2 : -1, -2);
         place.gravity = user ? Gravity.END : Gravity.START;
         place.setMargins(user ? dp(32) : 0, 0, 0, dp(10));

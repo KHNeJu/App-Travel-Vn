@@ -24,6 +24,72 @@ final class TravelCloud {
         ApiError(String message) { super(message); }
     }
 
+    record Response(int status, JSONObject body) {}
+
+    static Response backendRequest(Context context, String method, String path, JSONObject body) throws Exception {
+        String base = context.getString(R.string.travel_backend_url).trim().replaceAll("/+$", "");
+        String token;
+        boolean testMode = false;
+        if (!base.isEmpty()) {
+            if (!validUrl(context, base)) throw new ApiError("Địa chỉ máy chủ Travel VN không hợp lệ.");
+            token = idToken(context);
+        } else {
+            base = testEndpoint(context).replaceFirst("/api/chat/?$", "").replaceAll("/+$", "");
+            token = testToken;
+            testMode = true;
+            if (base.isEmpty() || !validUrl(context, base)) {
+                throw new ApiError("Chưa cấu hình máy chủ đồng bộ Travel VN.");
+            }
+        }
+        if (token.isEmpty()) throw new ApiError("Đăng nhập Travel VN hoặc cấu hình mã truy cập để đồng bộ.");
+
+        HttpURLConnection connection = (HttpURLConnection) URI.create(base + path).toURL().openConnection();
+        try {
+            connection.setRequestMethod(method);
+            connection.setInstanceFollowRedirects(false);
+            connection.setConnectTimeout(8000);
+            connection.setReadTimeout(15_000);
+            connection.setRequestProperty("Authorization", "Bearer " + token);
+            if (testMode) {
+                JSONObject s = session(context);
+                String uid = s.optString("uid", "").trim();
+                if (uid.isEmpty()) uid = context.getSharedPreferences("travel-vn", Context.MODE_PRIVATE)
+                        .getString("localDeviceUid", "");
+                if (uid.isEmpty()) {
+                    uid = "dev-" + java.util.UUID.randomUUID().toString().substring(0, 8);
+                    context.getSharedPreferences("travel-vn", Context.MODE_PRIVATE)
+                            .edit().putString("localDeviceUid", uid).apply();
+                }
+                String name = s.optString("name", context.getSharedPreferences("travel-vn", Context.MODE_PRIVATE)
+                        .getString("displayName", "Bạn"));
+                connection.setRequestProperty("x-travel-user", uid);
+                connection.setRequestProperty("x-travel-name", URLEncoder.encode(name, "UTF-8"));
+            }
+            if (body != null && ("POST".equals(method) || "PUT".equals(method) || "PATCH".equals(method))) {
+                byte[] data = body.toString().getBytes(StandardCharsets.UTF_8);
+                connection.setRequestProperty("Content-Type", "application/json; charset=utf-8");
+                connection.setDoOutput(true);
+                connection.setFixedLengthStreamingMode(data.length);
+                try (var out = connection.getOutputStream()) { out.write(data); }
+            }
+            int code = connection.getResponseCode();
+            try (InputStream input = code >= 200 && code < 300 ? connection.getInputStream() : connection.getErrorStream()) {
+                if (input == null) return new Response(code, new JSONObject());
+                ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+                byte[] buffer = new byte[4096];
+                for (int count; (count = input.read(buffer)) >= 0; ) {
+                    if (bytes.size() + count > 262_144) throw new ApiError("Phản hồi quá dài.");
+                    bytes.write(buffer, 0, count);
+                }
+                String text = new String(bytes.toByteArray(), StandardCharsets.UTF_8).trim();
+                JSONObject parsed = text.isEmpty() ? new JSONObject() : new JSONObject(text);
+                return new Response(code, parsed);
+            }
+        } finally {
+            connection.disconnect();
+        }
+    }
+
     static String key(Context context) {
         return context.getString(R.string.travel_firebase_key).trim();
     }

@@ -23,15 +23,27 @@ import java.util.Set;
  */
 final class TravelDb extends SQLiteOpenHelper {
     private static final String DB_NAME = "travel_vn.db";
-    private static final int DB_VERSION = 2;
+    private static final int DB_VERSION = 4;
     private static volatile TravelDb instance;
 
     record TripRow(String id, String title, String destination, int days, int people,
                    long budget, String interests, long startAt, List<String> stops, boolean manual) {}
 
-    record ExpenseRow(int orderIndex, String name, int payer, long amount, int participants, String category) {}
+    record ExpenseRow(int orderIndex, String name, int payer, long amount, int participants,
+                      String category, String payerId, List<String> participantIds) {
+        ExpenseRow(int orderIndex, String name, int payer, long amount, int participants, String category) {
+            this(orderIndex, name, payer, amount, participants, category, "", java.util.Collections.emptyList());
+        }
+    }
+
+    record MigrationReport(int tripsInPrefs, int tripsInDb, int expensesInDb, int membersMigrated, boolean consistent) {}
 
     record WeatherCacheRow(String payload, long fetchedAt) {}
+
+    record SyncMetaRow(String tripId, String cloudId, int version, String role, String syncState,
+                       String inviteCode, String membersJson, long lastSyncedAt) {}
+
+    record ReminderRow(String tripId, int requestCode, long triggerAt, String title, String body, boolean enabled) {}
 
     static TravelDb get(Context context) {
         TravelDb current = instance;
@@ -87,6 +99,8 @@ final class TravelDb extends SQLiteOpenHelper {
                 + "amount INTEGER NOT NULL,"
                 + "participants INTEGER NOT NULL,"
                 + "category TEXT NOT NULL DEFAULT 'Khác',"
+                + "payer_id TEXT NOT NULL DEFAULT '',"
+                + "participant_ids_json TEXT NOT NULL DEFAULT '[]',"
                 + "PRIMARY KEY (trip_id, item_order)"
                 + ")");
 
@@ -97,6 +111,8 @@ final class TravelDb extends SQLiteOpenHelper {
                 + ")");
 
         createAuxiliaryTables(db);
+        createSyncAndReminderTables(db);
+        createMembersAndQueueTables(db);
 
         db.execSQL("CREATE TABLE IF NOT EXISTS kv_meta ("
                 + "k TEXT PRIMARY KEY,"
@@ -107,6 +123,55 @@ final class TravelDb extends SQLiteOpenHelper {
     @Override
     public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
         if (oldVersion < 2) createAuxiliaryTables(db);
+        if (oldVersion < 3) createSyncAndReminderTables(db);
+        if (oldVersion < 4) {
+            try { db.execSQL("ALTER TABLE expenses ADD COLUMN payer_id TEXT NOT NULL DEFAULT ''"); } catch (Exception ignored) {}
+            try { db.execSQL("ALTER TABLE expenses ADD COLUMN participant_ids_json TEXT NOT NULL DEFAULT '[]'"); } catch (Exception ignored) {}
+            createMembersAndQueueTables(db);
+        }
+    }
+
+    private static void createMembersAndQueueTables(SQLiteDatabase db) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS trip_members ("
+                + "trip_id TEXT NOT NULL,"
+                + "member_order INTEGER NOT NULL,"
+                + "member_id TEXT NOT NULL,"
+                + "name TEXT NOT NULL,"
+                + "PRIMARY KEY (trip_id, member_id)"
+                + ")");
+        db.execSQL("CREATE TABLE IF NOT EXISTS sync_queue ("
+                + "id INTEGER PRIMARY KEY AUTOINCREMENT,"
+                + "trip_id TEXT NOT NULL,"
+                + "action TEXT NOT NULL,"
+                + "summary TEXT NOT NULL DEFAULT '',"
+                + "payload_json TEXT NOT NULL DEFAULT '{}',"
+                + "status TEXT NOT NULL DEFAULT 'pending',"
+                + "attempts INTEGER NOT NULL DEFAULT 0,"
+                + "last_error TEXT NOT NULL DEFAULT '',"
+                + "created_at INTEGER NOT NULL,"
+                + "updated_at INTEGER NOT NULL"
+                + ")");
+    }
+
+    private static void createSyncAndReminderTables(SQLiteDatabase db) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS trip_sync ("
+                + "trip_id TEXT PRIMARY KEY,"
+                + "cloud_id TEXT NOT NULL DEFAULT '',"
+                + "version INTEGER NOT NULL DEFAULT 0,"
+                + "role TEXT NOT NULL DEFAULT 'owner',"
+                + "sync_state TEXT NOT NULL DEFAULT 'local',"
+                + "invite_code TEXT NOT NULL DEFAULT '',"
+                + "members_json TEXT NOT NULL DEFAULT '[]',"
+                + "last_synced_at INTEGER NOT NULL DEFAULT 0"
+                + ")");
+        db.execSQL("CREATE TABLE IF NOT EXISTS reminders ("
+                + "trip_id TEXT PRIMARY KEY,"
+                + "request_code INTEGER NOT NULL,"
+                + "trigger_at INTEGER NOT NULL,"
+                + "title TEXT NOT NULL,"
+                + "body TEXT NOT NULL,"
+                + "enabled INTEGER NOT NULL DEFAULT 1"
+                + ")");
     }
 
     private static void createAuxiliaryTables(SQLiteDatabase db) {
@@ -119,17 +184,82 @@ final class TravelDb extends SQLiteOpenHelper {
     }
 
     /** Di chuyển một lần dữ liệu cũ từ SharedPreferences sang SQLite (an toàn, không mất dữ liệu). */
-    void migrateFromPrefsIfNeeded(SharedPreferences prefs) {
+    MigrationReport migrateFromPrefsIfNeeded(SharedPreferences prefs) {
         if (!"1".equals(getMeta("migrated_from_prefs_v1"))) {
             syncFromPrefs(prefs);
             putMeta("migrated_from_prefs_v1", "1");
             putMeta("migrated_aux_tables_v2", "1");
-            return;
+            putMeta("migrated_member_uuids_v4", "1");
+        } else {
+            if (!"1".equals(getMeta("migrated_aux_tables_v2"))) {
+                syncAuxFromPrefs(prefs);
+                putMeta("migrated_aux_tables_v2", "1");
+            }
+            if (!"1".equals(getMeta("migrated_member_uuids_v4"))) {
+                migrateMembersAndExpensesToUuids(prefs);
+                putMeta("migrated_member_uuids_v4", "1");
+            }
         }
-        if (!"1".equals(getMeta("migrated_aux_tables_v2"))) {
-            syncAuxFromPrefs(prefs);
-            putMeta("migrated_aux_tables_v2", "1");
+        return verifyMigrationIntegrity(prefs);
+    }
+
+    /** Kiểm tra tính nhất quán trước/sau migration và tự đồng bộ lại nếu DB thiếu chuyến so với prefs. */
+    MigrationReport verifyMigrationIntegrity(SharedPreferences prefs) {
+        JSONArray prefTrips = parseArray(prefs.getString("trips", "[]"));
+        int validPrefTrips = 0;
+        for (int i = 0; i < prefTrips.length(); i++) {
+            JSONObject obj = prefTrips.optJSONObject(i);
+            if (obj != null && !obj.optString("id").trim().isEmpty()) validPrefTrips++;
         }
+        int dbTrips = countTable("trips");
+        if (validPrefTrips > 0 && dbTrips == 0) {
+            syncFromPrefs(prefs);
+            dbTrips = countTable("trips");
+        }
+        int dbExpenses = countTable("expenses");
+        int dbMembers = countTable("trip_members");
+        return new MigrationReport(validPrefTrips, dbTrips, dbExpenses, dbMembers, dbTrips >= validPrefTrips);
+    }
+
+    private void migrateMembersAndExpensesToUuids(SharedPreferences prefs) {
+        List<TripRow> trips = loadTrips();
+        List<String> allIds = new ArrayList<>();
+        allIds.add("");
+        for (TripRow t : trips) allIds.add(t.id());
+        SharedPreferences.Editor editor = prefs.edit();
+        boolean prefsChanged = false;
+        for (String tripId : allIds) {
+            int count = 5;
+            if (!tripId.isEmpty()) {
+                for (TripRow t : trips) if (tripId.equals(t.id())) { count = Math.max(1, t.people()); break; }
+            }
+            JSONArray legacyNamesArr = parseArray(prefs.getString("members:" + tripId, "[]"));
+            String[] legacyNames = new String[legacyNamesArr.length()];
+            for (int i = 0; i < legacyNamesArr.length(); i++) legacyNames[i] = legacyNamesArr.optString(i);
+            List<MemberDirectory.Member> existing = loadTripMembers(tripId);
+            if (existing.isEmpty()) {
+                existing = MemberDirectory.fromJson(parseArray(prefs.getString("member_ids:" + tripId, "[]")));
+            }
+            List<MemberDirectory.Member> ensured = MemberDirectory.ensureMembers(existing, legacyNames, count);
+            saveTripMembers(tripId, ensured);
+            try {
+                editor.putString("member_ids:" + tripId, MemberDirectory.toJson(ensured).toString());
+                prefsChanged = true;
+            } catch (JSONException ignored) {}
+
+            String expKey = tripId.isEmpty() ? "expenses" : "expenses:" + tripId;
+            JSONArray rawExp = parseArray(prefs.getString(expKey, "[]"));
+            if (rawExp.length() > 0) {
+                try {
+                    if (MemberDirectory.migrateLegacyExpenses(rawExp, ensured)) {
+                        saveExpenses(tripId, rawExp);
+                        editor.putString(expKey, rawExp.toString());
+                        prefsChanged = true;
+                    }
+                } catch (JSONException ignored) {}
+            }
+        }
+        if (prefsChanged) editor.apply();
     }
 
     private void syncAuxFromPrefs(SharedPreferences prefs) {
@@ -162,6 +292,7 @@ final class TravelDb extends SQLiteOpenHelper {
             db.delete("activities", null, null);
             db.delete("done_stops", null, null);
             db.delete("expenses", null, null);
+            db.delete("trip_members", null, null);
             db.delete("packing_items", null, null);
             db.delete("journal_entries", null, null);
             db.delete("reviews", null, null);
@@ -209,6 +340,9 @@ final class TravelDb extends SQLiteOpenHelper {
                     insertExpensesTx(db, "", parseArray(raw));
                 } else if (key.startsWith("expenses:")) {
                     insertExpensesTx(db, key.substring("expenses:".length()), parseArray(raw));
+                } else if (key.startsWith("member_ids:")) {
+                    insertTripMembersTx(db, key.substring("member_ids:".length()),
+                            MemberDirectory.fromJson(parseArray(raw)));
                 } else if (key.startsWith("packing_items:") || key.startsWith("journal:")
                         || key.startsWith("reviews:") || key.startsWith("place_reviews:")) {
                     putAuxArrayTx(db, key, raw);
@@ -218,6 +352,7 @@ final class TravelDb extends SQLiteOpenHelper {
         } finally {
             db.endTransaction();
         }
+        migrateMembersAndExpensesToUuids(prefs);
     }
 
     List<TripRow> loadTrips() {
@@ -271,6 +406,7 @@ final class TravelDb extends SQLiteOpenHelper {
             db.delete("activities", "trip_id = ?", new String[]{tripId});
             db.delete("done_stops", "trip_id = ?", new String[]{tripId});
             db.delete("expenses", "trip_id = ?", new String[]{tripId});
+            db.delete("trip_members", "trip_id = ?", new String[]{tripId});
             db.delete("packing_items", "trip_id = ?", new String[]{tripId});
             db.delete("journal_entries", "trip_id = ?", new String[]{tripId});
             db.setTransactionSuccessful();
@@ -355,18 +491,160 @@ final class TravelDb extends SQLiteOpenHelper {
         SQLiteDatabase db = getReadableDatabase();
         try (Cursor c = db.query("expenses", null, "trip_id = ?", new String[]{tripId},
                 null, null, "item_order ASC")) {
+            int payerIdCol = c.getColumnIndex("payer_id");
+            int participantIdsCol = c.getColumnIndex("participant_ids_json");
             while (c.moveToNext()) {
+                String payerId = payerIdCol >= 0 ? c.getString(payerIdCol) : "";
+                List<String> participantIds = participantIdsCol >= 0
+                        ? MemberDirectory.parseIdList(parseArray(c.getString(participantIdsCol)))
+                        : java.util.Collections.emptyList();
                 out.add(new ExpenseRow(
                         c.getInt(c.getColumnIndexOrThrow("item_order")),
                         c.getString(c.getColumnIndexOrThrow("name")),
                         c.getInt(c.getColumnIndexOrThrow("payer")),
                         c.getLong(c.getColumnIndexOrThrow("amount")),
                         c.getInt(c.getColumnIndexOrThrow("participants")),
-                        c.getString(c.getColumnIndexOrThrow("category"))
+                        c.getString(c.getColumnIndexOrThrow("category")),
+                        payerId == null ? "" : payerId,
+                        participantIds
                 ));
             }
         }
         return out;
+    }
+
+    List<MemberDirectory.Member> loadTripMembers(String tripId) {
+        List<MemberDirectory.Member> out = new ArrayList<>();
+        SQLiteDatabase db = getReadableDatabase();
+        try (Cursor c = db.query("trip_members", new String[]{"member_id", "name"},
+                "trip_id = ?", new String[]{tripId}, null, null, "member_order ASC")) {
+            while (c.moveToNext()) {
+                out.add(new MemberDirectory.Member(c.getString(0), c.getString(1)));
+            }
+        }
+        return out;
+    }
+
+    void saveTripMembers(String tripId, List<MemberDirectory.Member> members) {
+        SQLiteDatabase db = getWritableDatabase();
+        db.beginTransaction();
+        try {
+            db.delete("trip_members", "trip_id = ?", new String[]{tripId});
+            insertTripMembersTx(db, tripId, members);
+            db.setTransactionSuccessful();
+        } finally {
+            db.endTransaction();
+        }
+    }
+
+    private static void insertTripMembersTx(SQLiteDatabase db, String tripId, List<MemberDirectory.Member> members) {
+        if (members == null) return;
+        for (int i = 0; i < members.size(); i++) {
+            MemberDirectory.Member m = members.get(i);
+            ContentValues cv = new ContentValues();
+            cv.put("trip_id", tripId);
+            cv.put("member_order", i);
+            cv.put("member_id", m.id());
+            cv.put("name", m.name());
+            db.insertWithOnConflict("trip_members", null, cv, SQLiteDatabase.CONFLICT_REPLACE);
+        }
+    }
+
+    long enqueueSyncChange(String tripId, String action, String summary, String payloadJson) {
+        long now = System.currentTimeMillis();
+        SQLiteDatabase db = getWritableDatabase();
+        db.beginTransaction();
+        try {
+            // Gộp các thay đổi đang chờ/lỗi của cùng một chuyến đi để tránh trùng lặp trong hàng đợi
+            try (Cursor c = db.query("sync_queue", new String[]{"id"},
+                    "trip_id = ? AND status IN ('pending', 'failed', 'conflict')",
+                    new String[]{tripId}, null, null, "id DESC", "1")) {
+                if (c.moveToFirst()) {
+                    long existingId = c.getLong(0);
+                    ContentValues cv = new ContentValues();
+                    cv.put("action", action);
+                    cv.put("summary", summary == null ? "" : summary);
+                    cv.put("payload_json", payloadJson == null ? "{}" : payloadJson);
+                    cv.put("status", SyncQueueLogic.STATUS_PENDING);
+                    cv.put("last_error", "");
+                    cv.put("updated_at", now);
+                    db.update("sync_queue", cv, "id = ?", new String[]{Long.toString(existingId)});
+                    db.setTransactionSuccessful();
+                    return existingId;
+                }
+            }
+            ContentValues cv = new ContentValues();
+            cv.put("trip_id", tripId);
+            cv.put("action", action);
+            cv.put("summary", summary == null ? "" : summary);
+            cv.put("payload_json", payloadJson == null ? "{}" : payloadJson);
+            cv.put("status", SyncQueueLogic.STATUS_PENDING);
+            cv.put("attempts", 0);
+            cv.put("last_error", "");
+            cv.put("created_at", now);
+            cv.put("updated_at", now);
+            long id = db.insert("sync_queue", null, cv);
+            db.setTransactionSuccessful();
+            return id;
+        } finally {
+            db.endTransaction();
+        }
+    }
+
+    List<SyncQueueLogic.QueueItem> loadSyncQueue(boolean onlyRetryable) {
+        List<SyncQueueLogic.QueueItem> out = new ArrayList<>();
+        SQLiteDatabase db = getReadableDatabase();
+        String where = onlyRetryable ? "status IN ('pending', 'failed')" : null;
+        try (Cursor c = db.query("sync_queue", null, where, null, null, null, "updated_at DESC", "50")) {
+            while (c.moveToNext()) {
+                out.add(new SyncQueueLogic.QueueItem(
+                        c.getLong(c.getColumnIndexOrThrow("id")),
+                        c.getString(c.getColumnIndexOrThrow("trip_id")),
+                        c.getString(c.getColumnIndexOrThrow("action")),
+                        c.getString(c.getColumnIndexOrThrow("summary")),
+                        c.getString(c.getColumnIndexOrThrow("payload_json")),
+                        c.getString(c.getColumnIndexOrThrow("status")),
+                        c.getInt(c.getColumnIndexOrThrow("attempts")),
+                        c.getString(c.getColumnIndexOrThrow("last_error")),
+                        c.getLong(c.getColumnIndexOrThrow("created_at")),
+                        c.getLong(c.getColumnIndexOrThrow("updated_at"))
+                ));
+            }
+        }
+        return out;
+    }
+
+    int countPendingSyncQueue() {
+        SQLiteDatabase db = getReadableDatabase();
+        try (Cursor c = db.rawQuery("SELECT COUNT(*) FROM sync_queue WHERE status IN ('pending', 'failed', 'conflict')", null)) {
+            return c.moveToFirst() ? c.getInt(0) : 0;
+        }
+    }
+
+    void updateSyncQueueStatus(long id, String status, int attempts, String lastError, long updatedAt) {
+        ContentValues cv = new ContentValues();
+        cv.put("status", status);
+        cv.put("attempts", attempts);
+        cv.put("last_error", lastError == null ? "" : lastError);
+        cv.put("updated_at", updatedAt);
+        getWritableDatabase().update("sync_queue", cv, "id = ?", new String[]{Long.toString(id)});
+    }
+
+    void markSyncQueueDoneForTrip(String tripId) {
+        ContentValues cv = new ContentValues();
+        cv.put("status", SyncQueueLogic.STATUS_DONE);
+        cv.put("last_error", "");
+        cv.put("updated_at", System.currentTimeMillis());
+        getWritableDatabase().update("sync_queue", cv,
+                "trip_id = ? AND status != 'done'", new String[]{tripId});
+    }
+
+    void clearDoneSyncQueue() {
+        getWritableDatabase().delete("sync_queue", "status = 'done'", null);
+    }
+
+    void deleteSyncQueueForTrip(String tripId) {
+        getWritableDatabase().delete("sync_queue", "trip_id = ?", new String[]{tripId});
     }
 
     void saveExpenses(String tripId, JSONArray array) {
@@ -418,6 +696,90 @@ final class TravelDb extends SQLiteOpenHelper {
         cv.put("payload", payload);
         cv.put("fetched_at", fetchedAt);
         db.insertWithOnConflict("weather_cache", null, cv, SQLiteDatabase.CONFLICT_REPLACE);
+    }
+
+    SyncMetaRow loadSyncMeta(String tripId) {
+        SQLiteDatabase db = getReadableDatabase();
+        try (Cursor c = db.query("trip_sync", null, "trip_id = ?", new String[]{tripId}, null, null, null)) {
+            if (!c.moveToFirst()) return null;
+            return new SyncMetaRow(
+                    c.getString(c.getColumnIndexOrThrow("trip_id")),
+                    c.getString(c.getColumnIndexOrThrow("cloud_id")),
+                    c.getInt(c.getColumnIndexOrThrow("version")),
+                    c.getString(c.getColumnIndexOrThrow("role")),
+                    c.getString(c.getColumnIndexOrThrow("sync_state")),
+                    c.getString(c.getColumnIndexOrThrow("invite_code")),
+                    c.getString(c.getColumnIndexOrThrow("members_json")),
+                    c.getLong(c.getColumnIndexOrThrow("last_synced_at"))
+            );
+        }
+    }
+
+    void saveSyncMeta(SyncMetaRow meta) {
+        SQLiteDatabase db = getWritableDatabase();
+        ContentValues cv = new ContentValues();
+        cv.put("trip_id", meta.tripId());
+        cv.put("cloud_id", meta.cloudId() == null ? "" : meta.cloudId());
+        cv.put("version", meta.version());
+        cv.put("role", meta.role() == null ? "owner" : meta.role());
+        cv.put("sync_state", meta.syncState() == null ? "local" : meta.syncState());
+        cv.put("invite_code", meta.inviteCode() == null ? "" : meta.inviteCode());
+        cv.put("members_json", meta.membersJson() == null ? "[]" : meta.membersJson());
+        cv.put("last_synced_at", meta.lastSyncedAt());
+        db.insertWithOnConflict("trip_sync", null, cv, SQLiteDatabase.CONFLICT_REPLACE);
+    }
+
+    void deleteSyncMeta(String tripId) {
+        getWritableDatabase().delete("trip_sync", "trip_id = ?", new String[]{tripId});
+    }
+
+    ReminderRow loadReminder(String tripId) {
+        SQLiteDatabase db = getReadableDatabase();
+        try (Cursor c = db.query("reminders", null, "trip_id = ?", new String[]{tripId}, null, null, null)) {
+            if (!c.moveToFirst()) return null;
+            return new ReminderRow(
+                    c.getString(c.getColumnIndexOrThrow("trip_id")),
+                    c.getInt(c.getColumnIndexOrThrow("request_code")),
+                    c.getLong(c.getColumnIndexOrThrow("trigger_at")),
+                    c.getString(c.getColumnIndexOrThrow("title")),
+                    c.getString(c.getColumnIndexOrThrow("body")),
+                    c.getInt(c.getColumnIndexOrThrow("enabled")) != 0
+            );
+        }
+    }
+
+    List<ReminderRow> loadAllEnabledReminders() {
+        List<ReminderRow> out = new ArrayList<>();
+        SQLiteDatabase db = getReadableDatabase();
+        try (Cursor c = db.query("reminders", null, "enabled = 1", null, null, null, "trigger_at ASC")) {
+            while (c.moveToNext()) {
+                out.add(new ReminderRow(
+                        c.getString(c.getColumnIndexOrThrow("trip_id")),
+                        c.getInt(c.getColumnIndexOrThrow("request_code")),
+                        c.getLong(c.getColumnIndexOrThrow("trigger_at")),
+                        c.getString(c.getColumnIndexOrThrow("title")),
+                        c.getString(c.getColumnIndexOrThrow("body")),
+                        true
+                ));
+            }
+        }
+        return out;
+    }
+
+    void saveReminder(ReminderRow row) {
+        SQLiteDatabase db = getWritableDatabase();
+        ContentValues cv = new ContentValues();
+        cv.put("trip_id", row.tripId());
+        cv.put("request_code", row.requestCode());
+        cv.put("trigger_at", row.triggerAt());
+        cv.put("title", row.title());
+        cv.put("body", row.body());
+        cv.put("enabled", row.enabled() ? 1 : 0);
+        db.insertWithOnConflict("reminders", null, cv, SQLiteDatabase.CONFLICT_REPLACE);
+    }
+
+    void deleteReminder(String tripId) {
+        getWritableDatabase().delete("reminders", "trip_id = ?", new String[]{tripId});
     }
 
     int countTable(String table) {
@@ -478,6 +840,9 @@ final class TravelDb extends SQLiteOpenHelper {
             cv.put("participants", obj.optInt("participants", 1));
             String cat = obj.optString("category", "").trim();
             cv.put("category", cat.isEmpty() ? "Khác" : cat);
+            cv.put("payer_id", obj.optString("payerId", ""));
+            JSONArray pids = obj.optJSONArray("participantIds");
+            cv.put("participant_ids_json", pids != null ? pids.toString() : "[]");
             db.insertWithOnConflict("expenses", null, cv, SQLiteDatabase.CONFLICT_REPLACE);
         }
     }

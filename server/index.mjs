@@ -1,6 +1,8 @@
 import { createServer } from 'node:http';
 import { timingSafeEqual } from 'node:crypto';
+import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { ApiError, TripsStore } from './trips-store.mjs';
 
 const route = '/api/chat';
 const system = `Bạn là trợ lý Travel VN. Trả lời bằng tiếng Việt và tập trung vào điều người dùng thực sự hỏi.
@@ -28,18 +30,19 @@ function send(response, status, payload) {
   response.end(JSON.stringify(payload));
 }
 
-async function readJson(request) {
+async function readJson(request, maxBytes = 262_144) {
   let bytes = 0;
   const chunks = [];
   for await (const chunk of request.iterator({ destroyOnReturn: false })) {
     bytes += chunk.length;
-    if (bytes > 128_000) {
+    if (bytes > maxBytes) {
       request.resume();
       throw new RangeError('Body too large');
     }
     chunks.push(chunk);
   }
-  return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+  const raw = Buffer.concat(chunks).toString('utf8').trim();
+  return raw ? JSON.parse(raw) : {};
 }
 
 function httpsLink(value) {
@@ -110,8 +113,9 @@ async function searchPlaces(key, province, category, query, callGoogle) {
 }
 
 export function createChatServer({ key, token, placesKey, firebaseKey, firebaseProject, model = 'gemini-3.8-flash',
-  grounding = 'search', publicPlaces = false, callGemini = fetch, callGoogle = fetch }) {
-  if (!key && !placesKey) throw new Error('Configure GEMINI_API_KEY or GOOGLE_MAPS_API_KEY.');
+  grounding = 'search', publicPlaces = false, storePath = null, enableSync = true, nowFn = () => Date.now(),
+  callGemini = fetch, callGoogle = fetch }) {
+  if (!key && !placesKey && !enableSync) throw new Error('Configure GEMINI_API_KEY or GOOGLE_MAPS_API_KEY.');
   if (token && !/^[A-Za-z0-9_-]{24,128}$/.test(token)) throw new Error('Invalid TRAVEL_AI_TOKEN.');
   if (Boolean(firebaseKey) !== Boolean(firebaseProject)) throw new Error('Configure both FIREBASE_WEB_API_KEY and FIREBASE_PROJECT_ID.');
   if (!token && !firebaseKey && (!publicPlaces || !placesKey || key)) throw new Error('Configure Firebase or TRAVEL_AI_TOKEN.');
@@ -119,6 +123,8 @@ export function createChatServer({ key, token, placesKey, firebaseKey, firebaseP
   if (!['none', 'search', 'search-maps'].includes(grounding)) throw new Error('Invalid GEMINI_GROUNDING.');
 
   const expected = token ? Buffer.from('Bearer ' + token) : null;
+  const tripsStore = new TripsStore(storePath, nowFn);
+  const startedAt = Date.now();
   const recent = [];
   const recentPlaces = [];
   const placesCache = new Map();
@@ -126,12 +132,47 @@ export function createChatServer({ key, token, placesKey, firebaseKey, firebaseP
   let active = 0;
   let placesActive = 0;
   return createServer({ requestTimeout: 12_000 }, async (request, response) => {
-    const isPlaces = request.url === '/api/places';
-    if (!isPlaces && request.url !== route) return send(response, 404, { error: 'Không tìm thấy dịch vụ.' });
-    if (request.method !== 'POST') return send(response, 405, { error: 'Dùng POST.' });
+    const pathname = (request.url ?? '').split('?')[0];
+    if (pathname === '/api/health') {
+      if (request.method !== 'GET') return send(response, 405, { error: 'Dùng GET.' });
+      return send(response, 200, {
+        ok: true,
+        service: 'travel-vn',
+        uptimeSeconds: Math.floor((Date.now() - startedAt) / 1000),
+        ...tripsStore.stats(),
+      });
+    }
+
+    const isPlaces = pathname === '/api/places';
+    const isChat = pathname === route;
+    const isTripsRoot = pathname === '/api/trips';
+    const tripMatch = pathname.match(/^\/api\/trips\/([A-Za-z0-9_-]{6,64})$/);
+    const invitesCreateMatch = pathname.match(/^\/api\/trips\/([A-Za-z0-9_-]{6,64})\/invites$/);
+    const inviteRevokeMatch = pathname.match(/^\/api\/trips\/([A-Za-z0-9_-]{6,64})\/invites\/([A-Za-z0-9]{4,16})$/);
+    const inviteJoinMatch = pathname.match(/^\/api\/invites\/([A-Za-z0-9]{4,16})\/join$/);
+    const memberMatch = pathname.match(/^\/api\/trips\/([A-Za-z0-9_-]{6,64})\/members\/([A-Za-z0-9_.:@-]{1,128})$/);
+    const isAccountDelete = pathname === '/api/account/data';
+    const isSyncRoute = isTripsRoot || Boolean(tripMatch) || Boolean(invitesCreateMatch)
+      || Boolean(inviteRevokeMatch) || Boolean(inviteJoinMatch) || Boolean(memberMatch) || isAccountDelete;
+
+    if (!isPlaces && !isChat && !isSyncRoute) {
+      return send(response, 404, { error: 'Không tìm thấy dịch vụ.' });
+    }
+    if ((isPlaces || isChat) && request.method !== 'POST') {
+      return send(response, 405, { error: 'Dùng POST.' });
+    }
+
     const authorization = Buffer.from(request.headers.authorization ?? '');
-    let allowed = (isPlaces && publicPlaces) ||
-      (expected && expected.length === authorization.length && timingSafeEqual(expected, authorization));
+    const tokenMatched = Boolean(expected && expected.length === authorization.length && timingSafeEqual(expected, authorization));
+    let allowed = (isPlaces && publicPlaces) || tokenMatched;
+    let authUser = null;
+    if (tokenMatched) {
+      const headerUid = typeof request.headers['x-travel-user'] === 'string'
+        ? request.headers['x-travel-user'].replace(/[^A-Za-z0-9_.:@-]/g, '').slice(0, 64) : '';
+      const headerName = typeof request.headers['x-travel-name'] === 'string'
+        ? decodeURIComponent(request.headers['x-travel-name']).slice(0, 60) : '';
+      authUser = { uid: headerUid || 'token-user', name: headerName || 'Thành viên', email: '' };
+    }
     const idToken = request.headers.authorization?.match(/^Bearer ([\w-]+\.[\w-]+\.[\w-]+)$/)?.[1];
     if (!allowed && idToken && firebaseKey && idToken.length < 4096) {
       let claims;
@@ -149,15 +190,83 @@ export function createChatServer({ key, token, placesKey, firebaseKey, firebaseP
           method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idToken }),
           signal: AbortSignal.timeout(7000), redirect: 'error',
         });
-        allowed = verified.ok && (await verified.json()).users?.[0]?.localId === claims.sub;
+        const lookup = verified.ok ? await verified.json() : null;
+        const fbUser = lookup?.users?.[0];
+        if (fbUser?.localId === claims.sub) {
+          allowed = true;
+          authUser = {
+            uid: claims.sub,
+            email: fbUser.email || claims.email || '',
+            name: fbUser.displayName || claims.name || fbUser.email || 'Thành viên',
+          };
+        }
       } catch {
         return send(response, 503, { error: 'Chưa xác thực được tài khoản.' });
       }
     }
-    if (!allowed) return send(response, 401, { error: 'Đăng nhập hoặc kiểm tra mã truy cập Travel VN.' });
+    if (!allowed || (isSyncRoute && !authUser)) {
+      return send(response, 401, { error: 'Đăng nhập hoặc kiểm tra mã truy cập Travel VN.' });
+    }
+
+    if (isSyncRoute) {
+      let body = {};
+      if (['POST', 'PUT', 'PATCH'].includes(request.method)) {
+        try {
+          body = await readJson(request, 262_144);
+        } catch (error) {
+          return send(response, error instanceof RangeError ? 413 : 400, { error: 'Nội dung gửi không hợp lệ hoặc quá dài.' });
+        }
+      }
+      try {
+        if (isTripsRoot) {
+          if (request.method === 'GET') return send(response, 200, { trips: tripsStore.listTrips(authUser) });
+          if (request.method === 'POST') return send(response, 201, { trip: tripsStore.createTrip(authUser, body) });
+          return send(response, 405, { error: 'Dùng GET hoặc POST.' });
+        }
+        if (tripMatch) {
+          const tripId = tripMatch[1];
+          if (request.method === 'GET') return send(response, 200, { trip: tripsStore.getTrip(authUser, tripId) });
+          if (request.method === 'PUT') return send(response, 200, { trip: tripsStore.updateTrip(authUser, tripId, body) });
+          if (request.method === 'DELETE') return send(response, 200, tripsStore.deleteTrip(authUser, tripId));
+          return send(response, 405, { error: 'Dùng GET, PUT hoặc DELETE.' });
+        }
+        if (invitesCreateMatch) {
+          if (request.method !== 'POST') return send(response, 405, { error: 'Dùng POST.' });
+          return send(response, 201, { invite: tripsStore.createInvite(authUser, invitesCreateMatch[1], body) });
+        }
+        if (inviteRevokeMatch) {
+          if (request.method !== 'DELETE') return send(response, 405, { error: 'Dùng DELETE.' });
+          return send(response, 200, tripsStore.revokeInvite(authUser, inviteRevokeMatch[1], inviteRevokeMatch[2]));
+        }
+        if (inviteJoinMatch) {
+          if (request.method !== 'POST') return send(response, 405, { error: 'Dùng POST.' });
+          return send(response, 200, { trip: tripsStore.joinByInvite(authUser, inviteJoinMatch[1]) });
+        }
+        if (memberMatch) {
+          const [, tripId, targetUid] = memberMatch;
+          if (request.method === 'PATCH') {
+            return send(response, 200, { trip: tripsStore.updateMemberRole(authUser, tripId, decodeURIComponent(targetUid), body?.role) });
+          }
+          if (request.method === 'DELETE') {
+            return send(response, 200, tripsStore.removeOrLeaveMember(authUser, tripId, decodeURIComponent(targetUid)));
+          }
+          return send(response, 405, { error: 'Dùng PATCH hoặc DELETE.' });
+        }
+        if (isAccountDelete) {
+          if (request.method !== 'DELETE') return send(response, 405, { error: 'Dùng DELETE.' });
+          return send(response, 200, tripsStore.deleteAccountData(authUser));
+        }
+      } catch (error) {
+        if (error instanceof ApiError) {
+          return send(response, error.status, { error: error.message, ...(error.extra ?? {}) });
+        }
+        return send(response, 500, { error: 'Lỗi máy chủ đồng bộ chuyến đi.' });
+      }
+    }
+
     let body;
     try {
-      body = await readJson(request);
+      body = await readJson(request, 24_000);
     } catch (error) {
       return send(response, error instanceof RangeError ? 413 : 400, { error: 'Nội dung gửi không hợp lệ hoặc quá dài.' });
     }
@@ -259,8 +368,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       model: process.env.GEMINI_MODEL,
       grounding: process.env.GEMINI_GROUNDING,
       publicPlaces: process.env.TRAVEL_PUBLIC_PLACES === '1',
+      storePath: process.env.TRAVEL_STORE_PATH || path.join(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), 'data', 'trips-store.json'),
     }).listen(Number(process.env.TRAVEL_AI_PORT || 8787), '127.0.0.1', () => {
-      console.log('Travel VN AI đang nghe trên loopback.');
+      console.log('Travel VN Backend đang nghe trên loopback.');
     });
   } catch (error) {
     console.error(error.message);

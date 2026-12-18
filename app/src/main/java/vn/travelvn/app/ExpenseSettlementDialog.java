@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
 import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -15,12 +16,12 @@ import java.util.function.LongFunction;
 
 /** Renders the settlement result independently from the trip screen and its storage logic. */
 final class ExpenseSettlementDialog {
-    private static final int BLUE = 0xFF265FC4;
-    private static final int NAVY = 0xFF102746;
-    private static final int MUTED = 0xFF52647E;
-    private static final int WHITE = 0xFFFFFFFF;
-    private static final int GREEN = 0xFF086644;
-    private static final int RED = 0xFFAA3030;
+    private static int blue() { return MainActivity.BLUE; }
+    private static int navy() { return MainActivity.NAVY; }
+    private static int muted() { return MainActivity.MUTED; }
+    private static int white() { return MainActivity.WHITE; }
+    private static int green() { return MainActivity.GREEN; }
+    private static int red() { return MainActivity.RED; }
 
     static void show(Activity activity, String tripTitle, String[] people, ExpenseSettlement.Result settlement,
                      LongFunction<String> formatMoney) {
@@ -37,33 +38,33 @@ final class ExpenseSettlementDialog {
         LinearLayout sheet = column(activity);
         sheet.setPadding(dp(activity, 16), dp(activity, 4), dp(activity, 16), dp(activity, 4));
         scroll.addView(sheet);
-        LinearLayout stats = card(activity, sheet, BLUE);
-        line(activity, stats, "Kế hoạch thanh toán", 17, WHITE, true);
-        line(activity, stats, transfers.size() + " giao dịch đề xuất  ·  " + people.length + " thành viên", 13, WHITE, false);
+        LinearLayout stats = card(activity, sheet, TravelAppearance.isDark(activity) ? 0xFF1E3A63 : blue());
+        line(activity, stats, "Kế hoạch thanh toán", 17, 0xFFFFFFFF, true);
+        line(activity, stats, transfers.size() + " giao dịch đề xuất  ·  " + people.length + " thành viên", 13, 0xFFFFFFFF, false);
 
-        LinearLayout ledger = card(activity, sheet, WHITE);
-        line(activity, ledger, "Tổng hợp từng thành viên", 14, NAVY, true);
+        LinearLayout ledger = card(activity, sheet, white());
+        line(activity, ledger, "Tổng hợp từng thành viên", 14, navy(), true);
         gap(activity, ledger, 6);
         for (int i = 0; i < people.length; i++) {
             LinearLayout memberRow = new LinearLayout(activity);
             memberRow.setGravity(Gravity.CENTER_VERTICAL);
             LinearLayout left = column(activity);
-            line(activity, left, people[i], 14, NAVY, true);
+            line(activity, left, people[i], 14, navy(), true);
             line(activity, left, "Đã trả " + formatMoney.apply(paidBy[i]) + " · Phần chia "
-                    + formatMoney.apply(shareBy[i]), 11, MUTED, false);
+                    + formatMoney.apply(shareBy[i]), 11, muted(), false);
             memberRow.addView(left, new LinearLayout.LayoutParams(0, -2, 1));
             long net = balanceBy[i];
             String netText = net == 0 ? "Cân bằng" : (net > 0 ? "+" : "-") + formatMoney.apply(Math.abs(net));
-            line(activity, memberRow, netText, 13, net > 0 ? GREEN : (net < 0 ? RED : MUTED), true);
+            line(activity, memberRow, netText, 13, net > 0 ? green() : (net < 0 ? red() : muted()), true);
             ledger.addView(memberRow);
             if (i < people.length - 1) gap(activity, ledger, 6);
         }
 
-        if (transfers.isEmpty()) line(activity, card(activity, sheet, 0xFFF3F8FC), "Mọi người đã cân bằng chi phí.", 14, MUTED, false);
+        if (transfers.isEmpty()) line(activity, card(activity, sheet, MainActivity.PAGE), "Mọi người đã cân bằng chi phí.", 14, muted(), false);
         else {
-            line(activity, sheet, "Giao dịch tối ưu", 14, NAVY, true);
+            line(activity, sheet, "Giao dịch tối ưu", 14, navy(), true);
             gap(activity, sheet, 4);
-            for (String transfer : transfers) line(activity, card(activity, sheet, 0xFFEAF7EF), transfer, 14, GREEN, true);
+            for (String transfer : transfers) line(activity, card(activity, sheet, MainActivity.TINT), transfer, 14, green(), true);
         }
 
         AlertDialog.Builder dialog = new AlertDialog.Builder(activity).setTitle("Tối ưu công nợ")
@@ -86,11 +87,20 @@ final class ExpenseSettlementDialog {
 
     private static LinearLayout card(Activity activity, LinearLayout parent, int color) {
         LinearLayout layout = column(activity);
-        layout.setBackgroundColor(color);
+        GradientDrawable background = rounded(activity, color, 14);
+        if (color == white()) background.setStroke(dp(activity, 1), MainActivity.BORDER);
+        layout.setBackground(background);
         layout.setPadding(dp(activity, 14), dp(activity, 12), dp(activity, 14), dp(activity, 12));
         parent.addView(layout, new LinearLayout.LayoutParams(-1, -2));
         gap(activity, parent, 8);
         return layout;
+    }
+
+    private static GradientDrawable rounded(Activity activity, int color, int radius) {
+        GradientDrawable shape = new GradientDrawable();
+        shape.setColor(color);
+        shape.setCornerRadius(dp(activity, radius));
+        return shape;
     }
 
     private static TextView line(Activity activity, LinearLayout parent, String value, int size, int color, boolean bold) {

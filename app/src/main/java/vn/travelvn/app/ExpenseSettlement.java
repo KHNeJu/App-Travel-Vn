@@ -65,5 +65,39 @@ final class ExpenseSettlement {
         return new Result(paid, shares, snapshot, transfers);
     }
 
+    /**
+     * Masks a participant bitmask to the current member count (1..31).
+     * If all previous participants were removed on resize, falls back to the payer so the expense is never silently lost.
+     */
+    static int sanitizeParticipants(int participants, int peopleCount, int payer) {
+        if (peopleCount < 1 || peopleCount > 31) return 0;
+        int validMask = peopleCount == 31 ? Integer.MAX_VALUE : (1 << peopleCount) - 1;
+        int masked = participants & validMask;
+        if (masked == 0 && payer >= 0 && payer < peopleCount) {
+            return 1 << payer;
+        }
+        return masked;
+    }
+
+    /**
+     * Computes the minimum number of trip members required so no existing expense payer or participant is truncated.
+     */
+    static int minRequiredPeople(List<Expense> expenses) {
+        int min = 1;
+        if (expenses == null) return min;
+        for (Expense expense : expenses) {
+            if (expense == null || expense.amount() <= 0) continue;
+            if (expense.payer() >= 0 && expense.payer() + 1 > min) {
+                min = expense.payer() + 1;
+            }
+            int mask = expense.participants();
+            if (mask > 0) {
+                int highestParticipant = 32 - Integer.numberOfLeadingZeros(mask);
+                if (highestParticipant > min) min = highestParticipant;
+            }
+        }
+        return Math.min(31, min);
+    }
+
     private ExpenseSettlement() {}
 }
