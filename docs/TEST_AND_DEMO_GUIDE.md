@@ -64,12 +64,13 @@ node --test .\server\index.test.mjs
 
 ## 4. Hạn chế còn tồn tại & Lưu ý khi nghiệm thu / demo
 
-| Hạng mục | Mô tả hạn chế hiện tại | Hướng xử lý tiếp theo (sau đồ án) |
+| Hạng mục | Mô tả hiện tại | Hướng mở rộng sau đồ án |
 |---|---|---|
-| **Hàng đợi xóa chuyến ngoại tuyến** | Khi xóa chuyến lúc mất mạng, chuyến được xóa cục bộ và hủy hàng đợi cũ của chuyến đó; chưa đẩy lệnh `DELETE /api/trips/:id` tự động lên server cho chuyến đã từng đồng bộ nhóm. | Lưu thêm action `delete_trip` kèm `cloudId` vào `sync_queue` nếu chuyến đã có `cloudId`. |
-| **Giới hạn tài liệu nội dung lớn** | Mỗi ảnh nhật ký giới hạn `1.5 MB`, mỗi tài liệu `2 MB`, tổng JSON xuất tối đa `28 MB` để đảm bảo luôn nhỏ hơn giới hạn nhập `32 MB` sau khi mã hóa Base64. | Nén ảnh JPEG thông minh hơn hoặc xuất gói `.zip` thay vì nhúng Base64 vào JSON đơn. |
-| **Kiểm thử tự động trên thiết bị thật (Instrumented Test)** | Hiện mới có JVM Unit Test (Android + Node.js) chạy trên CI; kiểm thử `BOOT_COMPLETED`, xoay màn hình thực và 360dp/130% cần xác minh trực tiếp trên thiết bị/Emulator theo bảng mục 2. | Bổ sung `androidTest` Espresso/UI Automator chạy trên Firebase Test Lab hoặc GitHub Actions Emulator. |
-| **Backend lưu tệp JSON** | `server/data/trips-store.json` lưu nguyên tử bằng ghi tệp tạm + rename, phù hợp đồ án và thử nghiệm nhóm nhỏ, chưa phù hợp tải đồng thời hàng nghìn người dùng. | Chuyển backend sang PostgreSQL / Firestore khi triển khai sản phẩm thực tế. |
+| **Hàng đợi xóa chuyến ngoại tuyến (`delete_trip`)** | ✅ **Đã hoàn thiện**: khi xóa chuyến đã đồng bộ lúc ngoại tuyến, lệnh `delete_trip` kèm `cloudId` được lưu vào bảng `sync_queue` và gửi `DELETE /api/trips/:cloudId` khi kết nối lại. | Bổ sung tự động gửi ngầm bằng WorkManager nếu muốn chạy cả khi đóng app. |
+| **Tải toàn bộ chuyến từ Cloud (`GET /api/trips`)** | ✅ **Đã hoàn thiện**: nút **☁️ Tải chuyến đi từ Cloud** trên tab Chuyến đi giúp thiết bị thứ 2 kéo toàn bộ chuyến cá nhân & nhóm về mà không ghi đè các chuyến đang có thay đổi chờ gửi. | Bổ sung cơ chế đẩy thời gian thực (WebSocket/SSE). |
+| **Ảnh nhật ký dung lượng lớn khi Backup** | ✅ **Đã hoàn thiện nén JPEG thông minh**: ảnh trên 900 KB tự động thu nhỏ (tối đa cạnh 1600px) và nén JPEG (`80/68/55%`) để nằm gọn trong giới hạn `1.5 MB/ảnh` và `28 MB` tổng JSON xuất. | Có thể chuyển sang gói `.zip` nếu cần đính kèm video/tài liệu lớn hơn `2 MB`. |
+| **Kiểm thử tự động trên thiết bị thật (Instrumented Test)** | Hiện có đầy đủ JVM Unit Test (Android + Node.js) chạy tự động trên GitHub Actions CI; các kịch bản phần cứng (`BOOT_COMPLETED`, xoay màn hình thực, 360dp/130%) kiểm thử trực tiếp trên thiết bị/Emulator theo bảng mục 2. | Bổ sung `androidTest` Espresso chạy trên Firebase Test Lab. |
+| **Backend lưu tệp JSON** | `server/data/trips-store.json` lưu nguyên tử bằng ghi tệp tạm + rename, phù hợp đồ án và thử nghiệm nhóm nhỏ. | Chuyển sang PostgreSQL / Firestore khi triển khai quy mô lớn. |
 
 ---
 

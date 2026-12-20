@@ -521,6 +521,16 @@ final class TripGroupDialog {
     }
 
     private static SyncQueueLogic.SendResult sendQueuedTripItem(MainActivity host, SyncQueueLogic.QueueItem item) {
+        if ("delete_trip".equals(item.action())) {
+            String cloudId = item.tripId();
+            try {
+                JSONObject payload = new JSONObject(item.payloadJson() == null || item.payloadJson().isEmpty() ? "{}" : item.payloadJson());
+                String fromPayload = payload.optString("cloudId", "").trim();
+                if (!fromPayload.isEmpty()) cloudId = fromPayload;
+            } catch (JSONException ignored) {}
+            GroupSyncClient.SyncOutcome del = GroupSyncClient.deleteCloudTrip(host, cloudId);
+            return new SyncQueueLogic.SendResult(del.ok(), del.conflict(), del.message());
+        }
         MainActivity.Trip target = null;
         for (MainActivity.Trip t : new ArrayList<>(host.trips)) {
             if (item.tripId().equals(t.id())) {
@@ -534,6 +544,22 @@ final class TripGroupDialog {
         GroupSyncClient.SyncOutcome out = GroupSyncClient.pushTrip(
                 host, host.storage, host.tripRepository, target, host.people(target), 0);
         return new SyncQueueLogic.SendResult(out.ok(), out.conflict(), out.message());
+    }
+
+    static void pullAllTripsFromCloud(MainActivity host, Runnable onChanged) {
+        if (!TravelCloud.available(host)) {
+            host.notifyUser("Đang ngoại tuyến. Cấu hình máy chủ đồng bộ trong Menu → Kết nối máy chủ thử nghiệm.");
+            return;
+        }
+        host.notifyUser("Đang tải danh sách chuyến đi từ Cloud…");
+        new Thread(() -> {
+            GroupSyncClient.SyncOutcome out = GroupSyncClient.pullAllCloudTrips(host, host.storage, host.tripRepository);
+            host.runOnUiThread(() -> {
+                if (host.isFinishing() || host.isDestroyed()) return;
+                host.notifyUser(out.message());
+                if (out.ok() && onChanged != null) onChanged.run();
+            });
+        }, "travel-pull-all-trips").start();
     }
 
     static String roleLabel(String role) {
