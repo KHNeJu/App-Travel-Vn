@@ -37,19 +37,19 @@ final class TripReminder {
 
     static boolean saveAndSchedule(Context context, String tripId, long triggerAtMs, String title, String body) {
         int code = codeForTrip(tripId);
-        new TripRepository(context).saveReminder(new TravelDb.ReminderRow(tripId, code, triggerAtMs, title, body, true));
+        TravelDb.get(context).saveReminder(new TravelDb.ReminderRow(tripId, code, triggerAtMs, title, body, true));
         return schedule(context, code, triggerAtMs, title, body);
     }
 
     static void cancelAndRemove(Context context, String tripId) {
         cancel(context, codeForTrip(tripId));
-        new TripRepository(context).deleteReminder(tripId);
+        TravelDb.get(context).deleteReminder(tripId);
     }
 
     static void rescheduleOnDateChange(Context context, String tripId, String tripTitle,
                                        String destination, long newStartAt, int missingPack) {
-        TripRepository repo = new TripRepository(context);
-        TravelDb.ReminderRow existing = repo.loadReminder(tripId);
+        TravelDb db = TravelDb.get(context);
+        TravelDb.ReminderRow existing = db.loadReminder(tripId);
         if (existing == null || !existing.enabled()) return;
         if (newStartAt <= 0) {
             cancelAndRemove(context, tripId);
@@ -62,13 +62,13 @@ final class TripReminder {
     }
 
     static int restoreAllAfterBoot(Context context) {
-        TripRepository repo = new TripRepository(context);
-        List<TravelDb.ReminderRow> saved = repo.loadAllEnabledReminders();
+        TravelDb db = TravelDb.get(context);
+        List<TravelDb.ReminderRow> saved = db.loadAllEnabledReminders();
         long now = System.currentTimeMillis();
         int restored = 0;
         for (TravelDb.ReminderRow row : saved) {
             if (row.triggerAt() <= now - 5 * 60_000L) {
-                repo.deleteReminder(row.tripId());
+                db.deleteReminder(row.tripId());
                 continue;
             }
             if (schedule(context, row.requestCode(), row.triggerAt(), row.title(), row.body())) {

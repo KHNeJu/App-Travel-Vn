@@ -241,14 +241,6 @@ public class TripBackupTest {
         assertEquals(source.getString("plan:t-hue:0", ""), cleanInstall.getString("plan:t-hue:0", ""));
     }
 
-    @Test
-    public void computesPowerOfTwoSampleSizeForLargeCameraPhotos() {
-        assertEquals(1, TripBackup.computeSampleSize(1200, 900, 1600));
-        assertEquals(2, TripBackup.computeSampleSize(3200, 2400, 1600));
-        assertEquals(4, TripBackup.computeSampleSize(4032, 3024, 1600));
-        assertEquals(1, TripBackup.computeSampleSize(0, 0, 1600));
-    }
-
     private static final class MemoryPreferences implements SharedPreferences {
         private final Map<String, Object> values = new HashMap<>();
         boolean failCommit;

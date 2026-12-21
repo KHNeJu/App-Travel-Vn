@@ -1164,9 +1164,6 @@ public final class MainActivity extends TravelScreen {
                         return;
                     }
                     String id = item.id();
-                    TravelDb.SyncMetaRow cloudMeta = tripRepository.loadSyncMeta(id);
-                    String cloudIdToDelete = (cloudMeta != null && !cloudMeta.cloudId().isEmpty())
-                            ? cloudMeta.cloudId() : "";
                     tripRepository.deleteTrip(id);
                     TripReminder.cancelAndRemove(this, id);
                     for (JournalEntry note : loadJournal("journal:" + id)) deleteJournalPhoto(note.photo());
@@ -1186,23 +1183,8 @@ public final class MainActivity extends TravelScreen {
                             .remove("chat:" + id)
                             .remove("coords:" + id)
                             .apply();
-                    if (!cloudIdToDelete.isEmpty()) {
-                        String payloadJson = "{\"cloudId\":\"" + cloudIdToDelete.replace("\"", "") + "\"}";
-                        long qId = tripRepository.enqueueSyncChange(id, "delete_trip",
-                                "Xóa chuyến trên Cloud: " + item.title(), payloadJson);
-                        if (TravelCloud.available(this) && qId > 0) {
-                            new Thread(() -> {
-                                GroupSyncClient.SyncOutcome out = GroupSyncClient.deleteCloudTrip(this, cloudIdToDelete);
-                                tripRepository.updateSyncQueueStatus(qId,
-                                        out.ok() ? SyncQueueLogic.STATUS_DONE : SyncQueueLogic.STATUS_FAILED,
-                                        1, out.ok() ? "" : out.message(), System.currentTimeMillis());
-                            }, "travel-cloud-delete-trip").start();
-                        }
-                    }
                     if (trip != null && trip.id().equals(item.id())) trip = null;
-                    notifyUser(cloudIdToDelete.isEmpty() || TravelCloud.available(this)
-                            ? "Đã xóa chuyến đi."
-                            : "Đã xóa trên thiết bị và xếp hàng chờ xóa trên Cloud.");
+                    notifyUser("Đã xóa chuyến đi.");
                     showTab(trip == null ? TRIPS : tab);
                 }).show();
     }
@@ -1235,18 +1217,6 @@ public final class MainActivity extends TravelScreen {
         joinLp.setMarginStart(dp(8));
         actions.addView(joinBtn, joinLp);
         content.addView(actions);
-        if (TravelCloud.available(this)) {
-            gap(content, 8);
-            TextView pullBtn = action("☁️ Tải chuyến đi từ Cloud", WHITE, BLUE, () ->
-                    TripGroupDialog.pullAllTripsFromCloud(this, () -> {
-                        reloadTrips();
-                        showTab(TRIPS);
-                    }));
-            GradientDrawable pullBg = rounded(WHITE, 18);
-            pullBg.setStroke(dp(1), BORDER);
-            pullBtn.setBackground(pullBg);
-            content.addView(pullBtn);
-        }
         int pendingSync = tripRepository.countPendingSyncQueue();
         if (pendingSync > 0) {
             gap(content, 8);
@@ -1723,7 +1693,7 @@ public final class MainActivity extends TravelScreen {
             }
             Trip upcoming = homeTrip();
             String area = exploreCity.isEmpty() ? (upcoming != null ? upcoming.destination() : "Hà Nội") : exploreCity;
-            boolean overview = exploreCategory == 0 && exploreQuery.isEmpty();
+            boolean overview = exploreCategory == 0 && exploreQuery.isEmpty() && exploreCity.isEmpty();
             if (overview) {
                 exploreGuideStrip(section, false, true);
                 gap(section, 28);
@@ -1733,7 +1703,7 @@ public final class MainActivity extends TravelScreen {
             LinearLayout results = column();
             section.addView(results);
             new PlaceFeed(this, results, area, EXPLORE_FILTERS[exploreCategory], exploreQuery,
-                    overview ? "Gần bạn" : "", null);
+                    "", null);
             if (overview) {
                 gap(section, 28);
                 exploreHighlights(section);

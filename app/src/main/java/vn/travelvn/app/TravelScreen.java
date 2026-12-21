@@ -87,7 +87,9 @@ abstract class TravelScreen extends Activity {
     LinearLayout card(LinearLayout parent) {
         LinearLayout card = column();
         card.setPadding(dp(16), dp(15), dp(16), dp(15));
-        card.setBackground(round(WHITE, 25));
+        GradientDrawable bg = round(WHITE, 25);
+        bg.setStroke(dp(1), 0xFFE2E8F0);
+        card.setBackground(bg);
         parent.addView(card, new LinearLayout.LayoutParams(-1, -2));
         space(parent, 12);
         return card;

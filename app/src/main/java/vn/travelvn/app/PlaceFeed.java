@@ -439,6 +439,66 @@ final class PlaceFeed {
         panel.addView(divider, new LinearLayout.LayoutParams(-1, host.dp(1)));
     }
 
+    private ExplorePhoto lookupSmartIllustration(Place place) {
+        ExplorePhoto specific = place.illustration();
+        if (specific != null) return specific;
+        String t = TravelCatalog.fold(place.title()).toLowerCase(Locale.ROOT);
+        String a = TravelCatalog.fold(place.area()).toLowerCase(Locale.ROOT);
+
+        if (t.contains("vung tau") || a.contains("vung tau") || t.contains("bai sau") || t.contains("nghin phong") || t.contains("kito") || t.contains("hai dang")) {
+            return ExplorePhoto.lookup("bai_sau");
+        }
+        if (t.contains("hoi an") || a.contains("hoi an") || t.contains("chua cau")) {
+            return ExplorePhoto.lookup("chua_cau");
+        }
+        if (t.contains("hue") || a.contains("hue") || t.contains("dong ba") || t.contains("ngo mon")) {
+            return ExplorePhoto.lookup("dong_ba");
+        }
+        if (t.contains("da lat") || a.contains("da lat") || t.contains("ho xuan huong")) {
+            return ExplorePhoto.lookup("cho_da_lat");
+        }
+        if (t.contains("nha trang") || a.contains("nha trang") || t.contains("hon tam")) {
+            return ExplorePhoto.lookup("intercontinental_nha_trang");
+        }
+        if (t.contains("phu quoc") || a.contains("phu quoc")) {
+            return ExplorePhoto.lookup("my_khe");
+        }
+        if (t.contains("mui ne") || a.contains("mui ne") || t.contains("phan thiet") || t.contains("doi cat")) {
+            return ExplorePhoto.lookup("doi_cat_mui_ne");
+        }
+        if (t.contains("ha long") || a.contains("ha long") || a.contains("quang ninh")) {
+            return ExplorePhoto.lookup("vinh_ha_long");
+        }
+        if (t.contains("ha giang") || a.contains("ha giang") || t.contains("ma pi leng")) {
+            return ExplorePhoto.lookup("ha_giang");
+        }
+        if (t.contains("sa pa") || a.contains("sa pa") || t.contains("fansipan")) {
+            return ExplorePhoto.lookup("ha_giang");
+        }
+        if (t.contains("dinh doc lap") || t.contains("ben thanh") || a.contains("ho chi minh") || a.contains("sai gon")) {
+            return ExplorePhoto.lookup(t.contains("ben thanh") ? "ben_thanh" : "dinh_doc_lap");
+        }
+        if (t.contains("hoan kiem") || t.contains("ba dinh") || t.contains("van mieu") || a.contains("ha noi")) {
+            return ExplorePhoto.lookup(t.contains("ba dinh") ? "ba_dinh" : "ho_hoan_kiem");
+        }
+        if (t.contains("cao bang") || a.contains("cao bang") || t.contains("ban gioc")) {
+            return ExplorePhoto.lookup("cao_bang");
+        }
+        if (t.contains("phong nha") || a.contains("quang binh") || t.contains("ke bang")) {
+            return ExplorePhoto.lookup("phong_nha");
+        }
+        if (t.contains("cai rang") || a.contains("can tho")) {
+            return ExplorePhoto.lookup("cai_rang");
+        }
+        if (t.contains("tra su") || a.contains("an giang")) {
+            return ExplorePhoto.lookup("tra_su");
+        }
+        if (t.contains("ca mau") || a.contains("ca mau")) {
+            return ExplorePhoto.lookup("mui_ca_mau");
+        }
+        return null;
+    }
+
     private View photo(Place place, int height) {
         FrameLayout frame = new FrameLayout(host);
         frame.setBackground(host.round(PALE, height < 70 ? 14 : 21));
@@ -451,7 +511,7 @@ final class PlaceFeed {
             photo.setImageBitmap(place.photo);
             return frame;
         }
-        ExplorePhoto specific = place.illustration();
+        ExplorePhoto specific = lookupSmartIllustration(place);
         ExplorePhoto cover = specific == null ? ExplorePhoto.lookup(categoryContent(place).cover()) : specific;
         if (cover != null) ExplorePhoto.bind(photo, cover.image());
         TextView note = new TextView(host);
@@ -469,6 +529,22 @@ final class PlaceFeed {
         if (!place.data.optString("photoUrl").isEmpty()) place.images.add(bitmap -> {
             photo.setImageBitmap(bitmap);
             note.setVisibility(View.GONE);
+        });
+
+        CommonsPhotoService.loadCached(host, place.title(), place.area(), cached -> {
+            if (cached != null) {
+                place.photo = cached.bitmap();
+                photo.setImageBitmap(cached.bitmap());
+                note.setVisibility(View.GONE);
+            } else if (TravelCloud.available(host)) {
+                CommonsPhotoService.find(host, place.title(), place.area(), found -> {
+                    if (found != null && found.bitmap() != null) {
+                        place.photo = found.bitmap();
+                        photo.setImageBitmap(found.bitmap());
+                        note.setVisibility(View.GONE);
+                    }
+                });
+            }
         });
         return frame;
     }

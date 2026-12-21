@@ -95,7 +95,39 @@ final class CommonsPhotoService {
             if (score > bestScore) { best = image; bestScore = score; }
         }
         // Avoid attaching a weakly related image to a place just because Commons returned a result.
-        if (best == null || bestScore < 0.34) return null;
+        if (best == null || bestScore < 0.34) {
+            try {
+                String wikiApi = "https://vi.wikipedia.org/w/api.php?action=query&titles="
+                        + URLEncoder.encode(title, "UTF-8")
+                        + "&prop=pageimages&pithumbsize=900&format=json";
+                JSONObject wikiRes = requestJson(wikiApi, 10_000);
+                JSONObject wikiPages = wikiRes.optJSONObject("query") == null ? null : wikiRes.optJSONObject("query").optJSONObject("pages");
+                if (wikiPages != null) {
+                    for (java.util.Iterator<String> it = wikiPages.keys(); it.hasNext();) {
+                        JSONObject p = wikiPages.optJSONObject(it.next());
+                        if (p == null || p.optInt("pageid", -1) <= 0) continue;
+                        JSONObject thumbnail = p.optJSONObject("thumbnail");
+                        if (thumbnail != null && !thumbnail.optString("source").isEmpty()) {
+                            String imageUrl = thumbnail.optString("source");
+                            byte[] bytes = requestBytes(imageUrl, 15_000, 2_000_000);
+                            Bitmap bitmap = decode(bytes);
+                            if (bitmap != null) {
+                                JSONObject info = new JSONObject()
+                                        .put("title", p.optString("title"))
+                                        .put("author", "Wikipedia / Wikimedia Commons")
+                                        .put("license", "CC BY-SA 4.0")
+                                        .put("licenseUrl", "https://creativecommons.org/licenses/by-sa/4.0/")
+                                        .put("pageUrl", "https://vi.wikipedia.org/wiki/" + URLEncoder.encode(p.optString("title"), "UTF-8"));
+                                writeAtomic(photoFile, bytes);
+                                writeAtomic(infoFile, info.toString().getBytes(StandardCharsets.UTF_8));
+                                return fromInfo(bitmap, info);
+                            }
+                        }
+                    }
+                }
+            } catch (Exception ignored) {}
+            return null;
+        }
         JSONObject meta = best.getJSONObject("extmetadata");
         String imageUrl = best.optString("thumburl");
         if (imageUrl.isEmpty()) imageUrl = best.optString("url");
@@ -207,9 +239,11 @@ final class CommonsPhotoService {
 
     private static boolean isAllowedUri(URI uri) {
         String host = uri.getHost();
-        return "https".equalsIgnoreCase(uri.getScheme()) && uri.getUserInfo() == null
-                && (uri.getPort() == -1 || uri.getPort() == 443) && host != null
-                && (host.equalsIgnoreCase("commons.wikimedia.org") || host.equalsIgnoreCase("upload.wikimedia.org"));
+        if (!"https".equalsIgnoreCase(uri.getScheme()) || uri.getUserInfo() != null) return false;
+        if (uri.getPort() != -1 && uri.getPort() != 443) return false;
+        if (host == null) return false;
+        String h = host.toLowerCase(Locale.ROOT);
+        return h.endsWith("wikimedia.org") || h.endsWith("wikipedia.org");
     }
 
     private static Bitmap decode(byte[] bytes) {

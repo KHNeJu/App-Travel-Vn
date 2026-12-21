@@ -59,10 +59,10 @@ final class TripGroupDialog {
             codeRow.setGravity(Gravity.CENTER_VERTICAL);
             TextView codeView = host.line(codeRow, "Mã mời: " + meta.inviteCode(), 15, MainActivity.BLUE, true);
             codeView.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
-            TextView copyBtn = host.action("Sao chép", MainActivity.WHITE, MainActivity.BLUE, () -> {
+            TextView copyBtn = host.action(host.getString(R.string.dialog_copy_code), MainActivity.WHITE, MainActivity.BLUE, () -> {
                 ClipboardManager cm = (ClipboardManager) host.getSystemService(Context.CLIPBOARD_SERVICE);
                 if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("Mã mời Travel VN", meta.inviteCode()));
-                host.notifyUser("Đã sao chép mã mời " + meta.inviteCode());
+                host.notifyUser(host.getString(R.string.toast_copied_invite_code, meta.inviteCode()));
             });
             copyBtn.setMinHeight(dp(host, 34));
             copyBtn.setTextSize(12);
@@ -92,7 +92,7 @@ final class TripGroupDialog {
             host.gap(statusCard, 6);
             TextView revokeBtn = host.action("Thu hồi mã mời " + meta.inviteCode(), MainActivity.WHITE, MainActivity.RED, () -> {
                 if (onlineReady) {
-                    host.notifyUser("Đang thu hồi mã mời…");
+                    host.notifyUser(host.getString(R.string.toast_revoking_invite));
                     new Thread(() -> {
                         GroupSyncClient.SyncOutcome out = GroupSyncClient.revokeInvite(host, host.tripRepository, selected.id(), meta.inviteCode());
                         host.runOnUiThread(() -> {
@@ -104,7 +104,7 @@ final class TripGroupDialog {
                     host.tripRepository.saveSyncMeta(new TravelDb.SyncMetaRow(
                             selected.id(), meta.cloudId(), meta.version(), meta.role(),
                             meta.syncState(), "", meta.membersJson(), meta.lastSyncedAt()));
-                    host.notifyUser("Đã thu hồi mã mời mẫu.");
+                    host.notifyUser(host.getString(R.string.toast_revoked_demo_invite));
                     if (onChanged != null) onChanged.run();
                 }
             });
@@ -176,7 +176,7 @@ final class TripGroupDialog {
         AlertDialog.Builder dialog = new AlertDialog.Builder(host)
                 .setTitle("Thành viên & Nhóm · " + selected.title())
                 .setView(scroll)
-                .setNegativeButton("Đóng", null);
+                .setNegativeButton(R.string.dialog_close, null);
         if (!selected.id().isEmpty()) {
             dialog.setPositiveButton("↻ Đồng bộ ngay", (d, w) -> syncTripNow(host, selected, 0, onChanged));
         }
@@ -185,16 +185,16 @@ final class TripGroupDialog {
 
     static void syncTripNow(MainActivity host, MainActivity.Trip selected, int forceVersion, Runnable onChanged) {
         if (selected == null || selected.id().isEmpty()) {
-            host.notifyUser("Chuyến đi mẫu chỉ lưu trên thiết bị.");
+            host.notifyUser(host.getString(R.string.toast_sample_trip_local_only));
             return;
         }
         if (!TravelCloud.available(host)) {
             host.enqueuePendingSync(selected, "Chờ đồng bộ chuyến \"" + selected.title() + "\"");
-            host.notifyUser("Đang ngoại tuyến — đã lưu vào hàng đợi đồng bộ để gửi lại khi có mạng.");
+            host.notifyUser(host.getString(R.string.toast_offline_queued));
             if (onChanged != null) onChanged.run();
             return;
         }
-        host.notifyUser("Đang đồng bộ chuyến \"" + selected.title() + "\"…");
+        host.notifyUser(host.getString(R.string.toast_syncing_trip, selected.title()));
         String[] names = host.people(selected);
         new Thread(() -> {
             GroupSyncClient.SyncOutcome out = GroupSyncClient.pushTrip(
@@ -291,7 +291,7 @@ final class TripGroupDialog {
                         });
                     }, "travel-create-invite").start();
                 })
-                .setNegativeButton("Hủy", null)
+                .setNegativeButton(R.string.dialog_cancel, null)
                 .show();
     }
 
@@ -300,19 +300,19 @@ final class TripGroupDialog {
                 + (offlineDemo ? "\n\n(Chế độ ngoại tuyến: hãy bật máy chủ đồng bộ để thành viên ở thiết bị khác tham gia thật.)"
                 : "\n\nMã có hiệu lực trong 72 giờ. Gửi mã này cho thành viên để vào mục Chuyến đi → Nhập mã tham gia.");
         new AlertDialog.Builder(host)
-                .setTitle("Đã tạo mã mời")
+                .setTitle(R.string.dialog_title_created_invite)
                 .setMessage(note)
-                .setNeutralButton("Sao chép mã", (d, w) -> {
+                .setNeutralButton(R.string.dialog_copy_code, (d, w) -> {
                     ClipboardManager cm = (ClipboardManager) host.getSystemService(Context.CLIPBOARD_SERVICE);
                     if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("Mã mời Travel VN", code));
-                    host.notifyUser("Đã sao chép mã " + code);
+                    host.notifyUser(host.getString(R.string.toast_copied_invite_code, code));
                 })
-                .setPositiveButton("Chia sẻ", (d, w) -> {
+                .setPositiveButton(R.string.dialog_share, (d, w) -> {
                     String shareText = "Mời bạn tham gia chuyến \"" + tripTitle + "\" trên Travel VN.\nMã mời: " + code;
                     host.startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND)
                             .setType("text/plain").putExtra(Intent.EXTRA_TEXT, shareText), "Chia sẻ mã mời"));
                 })
-                .setNegativeButton("Đóng", null)
+                .setNegativeButton(R.string.dialog_close, null)
                 .show();
     }
 
@@ -323,9 +323,9 @@ final class TripGroupDialog {
                 InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS, 16);
         input.setFilters(new InputFilter[]{new InputFilter.AllCaps(), new InputFilter.LengthFilter(16)});
         AlertDialog dialog = new AlertDialog.Builder(host)
-                .setTitle("Tham gia chuyến đi bằng mã mời")
+                .setTitle(R.string.dialog_title_join_invite)
                 .setView(box)
-                .setNegativeButton("Hủy", null)
+                .setNegativeButton(R.string.dialog_cancel, null)
                 .setPositiveButton("Tham gia", null)
                 .create();
         dialog.setOnShowListener(ev -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
@@ -521,16 +521,6 @@ final class TripGroupDialog {
     }
 
     private static SyncQueueLogic.SendResult sendQueuedTripItem(MainActivity host, SyncQueueLogic.QueueItem item) {
-        if ("delete_trip".equals(item.action())) {
-            String cloudId = item.tripId();
-            try {
-                JSONObject payload = new JSONObject(item.payloadJson() == null || item.payloadJson().isEmpty() ? "{}" : item.payloadJson());
-                String fromPayload = payload.optString("cloudId", "").trim();
-                if (!fromPayload.isEmpty()) cloudId = fromPayload;
-            } catch (JSONException ignored) {}
-            GroupSyncClient.SyncOutcome del = GroupSyncClient.deleteCloudTrip(host, cloudId);
-            return new SyncQueueLogic.SendResult(del.ok(), del.conflict(), del.message());
-        }
         MainActivity.Trip target = null;
         for (MainActivity.Trip t : new ArrayList<>(host.trips)) {
             if (item.tripId().equals(t.id())) {
@@ -544,22 +534,6 @@ final class TripGroupDialog {
         GroupSyncClient.SyncOutcome out = GroupSyncClient.pushTrip(
                 host, host.storage, host.tripRepository, target, host.people(target), 0);
         return new SyncQueueLogic.SendResult(out.ok(), out.conflict(), out.message());
-    }
-
-    static void pullAllTripsFromCloud(MainActivity host, Runnable onChanged) {
-        if (!TravelCloud.available(host)) {
-            host.notifyUser("Đang ngoại tuyến. Cấu hình máy chủ đồng bộ trong Menu → Kết nối máy chủ thử nghiệm.");
-            return;
-        }
-        host.notifyUser("Đang tải danh sách chuyến đi từ Cloud…");
-        new Thread(() -> {
-            GroupSyncClient.SyncOutcome out = GroupSyncClient.pullAllCloudTrips(host, host.storage, host.tripRepository);
-            host.runOnUiThread(() -> {
-                if (host.isFinishing() || host.isDestroyed()) return;
-                host.notifyUser(out.message());
-                if (out.ok() && onChanged != null) onChanged.run();
-            });
-        }, "travel-pull-all-trips").start();
     }
 
     static String roleLabel(String role) {

@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- Tab & Action Labels -->
     <string name="tab_home">Trang chủ</string>
     <string name="tab_explore">Khám phá</string>
     <string name="tab_memories">Kỷ niệm</string>
@@ -11,4 +12,30 @@
     <string name="status_offline_saved">Ngoại tuyến · Dữ liệu lưu trên thiết bị</string>
     <string name="status_synced">Đã đồng bộ</string>
     <string name="status_conflict">Xung đột phiên bản · Bấm xử lý</string>
+
+    <!-- Dialog Buttons -->
+    <string name="dialog_close">Đóng</string>
+    <string name="dialog_cancel">Hủy</string>
+    <string name="dialog_delete">Xóa</string>
+    <string name="dialog_share">Chia sẻ</string>
+    <string name="dialog_copy_code">Sao chép mã</string>
+
+    <!-- Toast & Status Messages -->
+    <string name="toast_copied_invite_code">Đã sao chép mã mời %1$s</string>
+    <string name="toast_revoking_invite">Đang thu hồi mã mời…</string>
+    <string name="toast_revoked_demo_invite">Đã thu hồi mã mời mẫu.</string>
+    <string name="toast_syncing_trip">Đang đồng bộ chuyến \"%1$s\"…</string>
+    <string name="toast_offline_queued">Đang ngoại tuyến — đã lưu vào hàng đợi đồng bộ để gửi lại khi có mạng.</string>
+    <string name="toast_sample_trip_local_only">Chuyến đi mẫu chỉ lưu trên thiết bị.</string>
+
+    <!-- Dialog Titles -->
+    <string name="dialog_title_create_invite">Tạo mã mời tham gia</string>
+    <string name="dialog_title_created_invite">Đã tạo mã mời</string>
+    <string name="dialog_title_join_invite">Tham gia chuyến đi bằng mã mời</string>
+    <string name="dialog_title_sync_queue">Hàng đợi đồng bộ (%1$d)</string>
+
+    <!-- Roles -->
+    <string name="role_owner">Chủ chuyến</string>
+    <string name="role_editor">Thành viên</string>
+    <string name="role_viewer">Chỉ xem</string>
 </resources>

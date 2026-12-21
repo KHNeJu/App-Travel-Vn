@@ -74,10 +74,14 @@ final class PlaceIndex {
         if (search.length() < 3) return localPlaces;
 
         List<Entry> otherAreas = new ArrayList<>();
+        String searchFolded = search.replaceAll("[^a-z0-9 ]", " ").trim();
         for (Entry entry : data.all) {
             if (searchKeys.contains(entry.areaKey())) continue;
             if (!PlaceFeed.matchesCategory(category, entry.category())) continue;
-            if (!entry.foldedTitle().contains(search)) continue;
+            boolean matchTitle = entry.foldedTitle().contains(search);
+            boolean matchArea = !searchFolded.isEmpty() && (entry.areaKey().contains(searchFolded)
+                    || TravelCatalog.fold(entry.area()).contains(searchFolded));
+            if (!matchTitle && !matchArea) continue;
             otherAreas.add(entry);
             if (otherAreas.size() >= 80) break;
         }
