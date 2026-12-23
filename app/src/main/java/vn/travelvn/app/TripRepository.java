@@ -217,6 +217,10 @@ final class TripRepository {
         database.clearDoneSyncQueue();
     }
 
+    void clearAllSyncData() {
+        database.clearAllSyncData();
+    }
+
     SyncQueueLogic.Store asQueueStore() {
         return new SyncQueueLogic.Store() {
             @Override

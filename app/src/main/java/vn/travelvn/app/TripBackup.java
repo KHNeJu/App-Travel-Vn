@@ -1,8 +1,12 @@
 package vn.travelvn.app;
 
+import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.net.Uri;
+import android.os.Build;
 import android.util.AtomicFile;
 import android.util.Base64;
 
@@ -602,10 +606,18 @@ final class TripBackup {
             @Override
             public byte[] readPhoto(String filename, int maxBytes) throws IOException {
                 File photo = new File(context.getFilesDir(), filename);
-                if (!photo.isFile() || photo.length() < 3 || photo.length() > maxBytes) {
-                    throw new IOException("Journal photo missing or too large");
+                if (!photo.isFile() || photo.length() < 3) {
+                    throw new IOException("Journal photo missing");
                 }
-                return readBoundedFile(photo, maxBytes);
+                if (photo.length() <= Math.min(maxBytes, 900_000)) {
+                    return readBoundedFile(photo, maxBytes);
+                }
+                byte[] compressed = compressPhotoToBudget(photo, maxBytes);
+                if (compressed != null && compressed.length >= 3 && compressed.length <= maxBytes) {
+                    return compressed;
+                }
+                if (photo.length() <= maxBytes) return readBoundedFile(photo, maxBytes);
+                throw new IOException("Journal photo too large after compression");
             }
 
             @Override
@@ -615,24 +627,69 @@ final class TripBackup {
         };
     }
 
+    /** Tính hệ số thu nhỏ lũy thừa 2 để ảnh độ phân giải cao nằm gọn trong giới hạn backup. */
+    static int computeSampleSize(int width, int height, int maxDim) {
+        if (width <= 0 || height <= 0 || maxDim <= 0) return 1;
+        int sample = 1;
+        int largest = Math.max(width, height);
+        while ((largest / sample) > maxDim * 2) {
+            sample *= 2;
+        }
+        if ((largest / sample) > maxDim) sample *= 2;
+        return Math.max(1, sample);
+    }
+
+    private static byte[] compressPhotoToBudget(File photo, int maxBytes) {
+        BitmapFactory.Options bounds = new BitmapFactory.Options();
+        bounds.inJustDecodeBounds = true;
+        BitmapFactory.decodeFile(photo.getAbsolutePath(), bounds);
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null;
+
+        BitmapFactory.Options decodeOpts = new BitmapFactory.Options();
+        decodeOpts.inSampleSize = computeSampleSize(bounds.outWidth, bounds.outHeight, 1600);
+        Bitmap bitmap = BitmapFactory.decodeFile(photo.getAbsolutePath(), decodeOpts);
+        if (bitmap == null) return null;
+        try {
+            int[] qualities = {80, 68, 55};
+            for (int q : qualities) {
+                ByteArrayOutputStream out = new ByteArrayOutputStream();
+                if (bitmap.compress(Bitmap.CompressFormat.JPEG, q, out)) {
+                    byte[] bytes = out.toByteArray();
+                    if (bytes.length >= 3 && bytes.length <= maxBytes) return bytes;
+                }
+            }
+            return null;
+        } finally {
+            bitmap.recycle();
+        }
+    }
+
+    @SuppressLint("NewApi")
     private static String encodeBase64(byte[] bytes) {
         try {
             String encoded = Base64.encodeToString(bytes, Base64.NO_WRAP);
             if (encoded != null) return encoded;
         } catch (Throwable ignored) {
-            // Fall back to standard JDK Base64 in local JVM unit tests.
+            // Fall back to standard JDK Base64 in local JVM unit tests (Build.VERSION.SDK_INT == 0).
         }
-        return java.util.Base64.getEncoder().encodeToString(bytes);
+        if (Build.VERSION.SDK_INT == 0 || Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            return java.util.Base64.getEncoder().encodeToString(bytes);
+        }
+        throw new IllegalStateException("Base64 encoder unavailable");
     }
 
+    @SuppressLint("NewApi")
     private static byte[] decodeBase64(String encoded) {
         try {
             byte[] decoded = Base64.decode(encoded, Base64.DEFAULT);
             if (decoded != null) return decoded;
         } catch (Throwable ignored) {
-            // Fall back to standard JDK Base64 in local JVM unit tests.
+            // Fall back to standard JDK Base64 in local JVM unit tests (Build.VERSION.SDK_INT == 0).
         }
-        return java.util.Base64.getDecoder().decode(encoded);
+        if (Build.VERSION.SDK_INT == 0 || Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            return java.util.Base64.getDecoder().decode(encoded);
+        }
+        throw new IllegalStateException("Base64 decoder unavailable");
     }
 
     private static int utf8Length(String s) {

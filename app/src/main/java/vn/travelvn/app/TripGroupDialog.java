@@ -252,7 +252,7 @@ final class TripGroupDialog {
                     String role = which == 1 ? "viewer" : "editor";
                     if (!TravelCloud.available(host) || selected.id().isEmpty()) {
                         String demoCode = "VN" + Integer.toHexString((selected.id() + System.currentTimeMillis()).hashCode())
-                                .toUpperCase().replaceAll("[^A-Z0-9]", "");
+                                .toUpperCase(java.util.Locale.ROOT).replaceAll("[^A-Z0-9]", "");
                         if (demoCode.length() < 8) demoCode = (demoCode + "89ABCDEF").substring(0, 8);
                         else demoCode = demoCode.substring(0, 8);
                         TravelDb.SyncMetaRow prev = host.tripRepository.loadSyncMeta(selected.id());
@@ -329,7 +329,7 @@ final class TripGroupDialog {
                 .setPositiveButton("Tham gia", null)
                 .create();
         dialog.setOnShowListener(ev -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
-            String code = input.getText().toString().trim().toUpperCase();
+            String code = input.getText().toString().trim().toUpperCase(java.util.Locale.ROOT);
             if (code.length() < 4) {
                 input.setError("Nhập mã mời hợp lệ");
                 return;
@@ -500,7 +500,7 @@ final class TripGroupDialog {
         }, "travel-sync-queue-all").start();
     }
 
-    private static void retryQueueItem(MainActivity host, SyncQueueLogic.QueueItem item, Runnable onDone) {
+    static void retryQueueItem(MainActivity host, SyncQueueLogic.QueueItem item, Runnable onDone) {
         if (!TravelCloud.available(host)) {
             host.notifyUser("Đang ngoại tuyến — chưa thể gửi lại mục này.");
             return;
@@ -521,6 +521,16 @@ final class TripGroupDialog {
     }
 
     private static SyncQueueLogic.SendResult sendQueuedTripItem(MainActivity host, SyncQueueLogic.QueueItem item) {
+        if ("delete_trip".equals(item.action())) {
+            String cloudId = item.tripId();
+            try {
+                JSONObject payload = new JSONObject(item.payloadJson() == null || item.payloadJson().isEmpty() ? "{}" : item.payloadJson());
+                String fromPayload = payload.optString("cloudId", "").trim();
+                if (!fromPayload.isEmpty()) cloudId = fromPayload;
+            } catch (JSONException ignored) {}
+            GroupSyncClient.SyncOutcome del = GroupSyncClient.deleteCloudTrip(host, cloudId);
+            return new SyncQueueLogic.SendResult(del.ok(), del.conflict(), del.message());
+        }
         MainActivity.Trip target = null;
         for (MainActivity.Trip t : new ArrayList<>(host.trips)) {
             if (item.tripId().equals(t.id())) {
@@ -534,6 +544,22 @@ final class TripGroupDialog {
         GroupSyncClient.SyncOutcome out = GroupSyncClient.pushTrip(
                 host, host.storage, host.tripRepository, target, host.people(target), 0);
         return new SyncQueueLogic.SendResult(out.ok(), out.conflict(), out.message());
+    }
+
+    static void pullAllTripsFromCloud(MainActivity host, Runnable onChanged) {
+        if (!TravelCloud.available(host)) {
+            host.notifyUser("Đang ngoại tuyến. Cấu hình máy chủ đồng bộ trong Menu → Kết nối máy chủ thử nghiệm.");
+            return;
+        }
+        host.notifyUser("Đang tải danh sách chuyến đi từ Cloud…");
+        new Thread(() -> {
+            GroupSyncClient.SyncOutcome out = GroupSyncClient.pullAllCloudTrips(host, host.storage, host.tripRepository);
+            host.runOnUiThread(() -> {
+                if (host.isFinishing() || host.isDestroyed()) return;
+                host.notifyUser(out.message());
+                if (out.ok() && onChanged != null) onChanged.run();
+            });
+        }, "travel-pull-all-trips").start();
     }
 
     static String roleLabel(String role) {

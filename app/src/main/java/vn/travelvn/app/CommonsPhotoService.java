@@ -18,6 +18,10 @@ import java.net.URI;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.List;
 import java.util.Locale;
 import java.util.regex.Pattern;
 import java.util.concurrent.ExecutorService;
@@ -39,6 +43,92 @@ final class CommonsPhotoService {
             Photo delivered = result;
             new android.os.Handler(app.getMainLooper()).post(() -> callback.accept(delivered));
         });
+    }
+
+    /** Tìm tối đa maxPhotos ảnh thực tế có giấy phép mở từ Wikimedia Commons (có lưu cache trên máy). */
+    static void findGallery(Context context, String title, String area, int maxPhotos, Consumer<List<Photo>> callback) {
+        Context app = context.getApplicationContext();
+        int limit = Math.max(1, Math.min(6, maxPhotos));
+        WORKER.execute(() -> {
+            List<Photo> results = new ArrayList<>();
+            try { results = findGalleryNow(app, title, area, limit); } catch (Exception ignored) {}
+            List<Photo> delivered = results;
+            new android.os.Handler(app.getMainLooper()).post(() -> callback.accept(delivered));
+        });
+    }
+
+    private static List<Photo> findGalleryNow(Context context, String title, String area, int maxPhotos) throws Exception {
+        String baseKey = key(title, area);
+        List<Photo> cached = new ArrayList<>();
+        for (int i = 0; i < maxPhotos; i++) {
+            String suffix = i == 0 ? "" : ("-" + i);
+            File pf = new File(context.getCacheDir(), "commons-" + baseKey + suffix + ".jpg");
+            File inf = new File(context.getCacheDir(), "commons-" + baseKey + suffix + ".json");
+            if (pf.isFile() && inf.isFile()) {
+                try {
+                    JSONObject info = new JSONObject(new String(readFile(inf, 16_000), StandardCharsets.UTF_8));
+                    Bitmap bmp = decode(pf);
+                    if (bmp != null) cached.add(fromInfo(bmp, info));
+                } catch (Exception ignored) {}
+            }
+        }
+        if (cached.size() >= Math.min(2, maxPhotos)) return cached;
+
+        String query = title + " " + area + " Vietnam";
+        String api = "https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6"
+                + "&gsrlimit=12&gsrsearch=" + URLEncoder.encode(query, "UTF-8")
+                + "&prop=imageinfo&iiprop=url%7Cextmetadata&iiurlwidth=900&format=json";
+        JSONObject response = requestJson(api, 12_000);
+        JSONObject pages = response.optJSONObject("query") == null ? null : response.optJSONObject("query").optJSONObject("pages");
+        record Scored(double score, JSONObject image) {}
+        List<Scored> ranked = new ArrayList<>();
+        if (pages != null) {
+            for (java.util.Iterator<String> it = pages.keys(); it.hasNext();) {
+                JSONObject page = pages.optJSONObject(it.next());
+                if (page == null) continue;
+                JSONObject image = page.optJSONArray("imageinfo") == null ? null : page.optJSONArray("imageinfo").optJSONObject(0);
+                if (image == null) continue;
+                JSONObject meta = image.optJSONObject("extmetadata");
+                if (meta == null || !reusable(meta.optJSONObject("LicenseShortName"))) continue;
+                String searchable = TravelCatalog.fold(page.optString("title") + " " + plain(meta, "ImageDescription"))
+                        .toLowerCase(Locale.ROOT);
+                double score = candidateScore(title, area, searchable);
+                if (score >= 0.34) ranked.add(new Scored(score, image));
+            }
+        }
+        ranked.sort(Comparator.comparingDouble(Scored::score).reversed());
+
+        List<Photo> out = new ArrayList<>();
+        java.util.Set<String> seenUrls = new java.util.HashSet<>();
+        for (Scored item : ranked) {
+            if (out.size() >= maxPhotos) break;
+            JSONObject img = item.image();
+            String imageUrl = img.optString("thumburl");
+            if (imageUrl.isEmpty()) imageUrl = img.optString("url");
+            if (imageUrl.isEmpty() || !seenUrls.add(imageUrl)) continue;
+            try {
+                byte[] bytes = requestBytes(imageUrl, 12_000, 1_600_000);
+                Bitmap bmp = decode(bytes);
+                if (bmp == null) continue;
+                JSONObject meta = img.getJSONObject("extmetadata");
+                JSONObject info = new JSONObject()
+                        .put("title", img.optString("canonicaltitle", img.optString("title")))
+                        .put("author", plain(meta, "Artist"))
+                        .put("license", plain(meta, "LicenseShortName"))
+                        .put("licenseUrl", plain(meta, "LicenseUrl"))
+                        .put("pageUrl", img.optString("descriptionurl"));
+                String suffix = out.isEmpty() ? "" : ("-" + out.size());
+                writeAtomic(new File(context.getCacheDir(), "commons-" + baseKey + suffix + ".jpg"), bytes);
+                writeAtomic(new File(context.getCacheDir(), "commons-" + baseKey + suffix + ".json"),
+                        info.toString().getBytes(StandardCharsets.UTF_8));
+                out.add(fromInfo(bmp, info));
+            } catch (Exception ignored) {}
+        }
+        if (out.isEmpty()) {
+            Photo fallback = findNow(context, title, area);
+            if (fallback != null) out.add(fallback);
+        }
+        return out.isEmpty() ? cached : out;
     }
 
     static void loadCached(Context context, String title, String area, Consumer<Photo> callback) {

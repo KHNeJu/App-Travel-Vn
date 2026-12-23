@@ -15,8 +15,21 @@ android {
         targetSdk 35
         versionCode 11
         versionName '1.9'
-        resValue 'string', 'travel_firebase_key', providers.gradleProperty('travelFirebaseKey').orElse(providers.environmentVariable('FIREBASE_WEB_API_KEY')).getOrElse('')
-        resValue 'string', 'travel_backend_url', providers.gradleProperty('travelBackendUrl').orElse(providers.environmentVariable('TRAVEL_BACKEND_URL')).getOrElse('')
+        def localProps = new Properties()
+        def localPropsFile = rootProject.file('local.properties')
+        if (localPropsFile.isFile()) {
+            localPropsFile.withInputStream { localProps.load(it) }
+        }
+        def resolvedFirebaseKey = providers.gradleProperty('travelFirebaseKey').getOrElse('').trim()
+        if (resolvedFirebaseKey.isEmpty()) resolvedFirebaseKey = (localProps.getProperty('travelFirebaseKey') ?: '').trim()
+        if (resolvedFirebaseKey.isEmpty()) resolvedFirebaseKey = providers.environmentVariable('FIREBASE_WEB_API_KEY').getOrElse('').trim()
+
+        def resolvedBackendUrl = providers.gradleProperty('travelBackendUrl').getOrElse('').trim()
+        if (resolvedBackendUrl.isEmpty()) resolvedBackendUrl = (localProps.getProperty('travelBackendUrl') ?: '').trim()
+        if (resolvedBackendUrl.isEmpty()) resolvedBackendUrl = providers.environmentVariable('TRAVEL_BACKEND_URL').getOrElse('').trim()
+
+        resValue 'string', 'travel_firebase_key', resolvedFirebaseKey
+        resValue 'string', 'travel_backend_url', resolvedBackendUrl
     }
 
     compileOptions {

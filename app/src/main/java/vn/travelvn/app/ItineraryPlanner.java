@@ -5,7 +5,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-/** Domain logic for suggesting a day's activities, kept separate from MainActivity rendering. */
+
 final class ItineraryPlanner {
     record Plan(List<String> activities, List<PlaceIndex.Entry> coordinateEntries) {
         Plan {

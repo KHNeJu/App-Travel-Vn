@@ -19,8 +19,10 @@ public class TripWizardAndAppearanceTest {
         assertTrue(wizard.stops.contains("Hồ Xuân Hương"));
 
         Calendar start = Calendar.getInstance();
+        start.clear();
         start.set(2026, Calendar.DECEMBER, 20, 12, 0, 0);
         Calendar end = Calendar.getInstance();
+        end.clear();
         end.set(2026, Calendar.DECEMBER, 22, 12, 0, 0);
         wizard.startAt = start.getTimeInMillis();
         wizard.endAt = end.getTimeInMillis();

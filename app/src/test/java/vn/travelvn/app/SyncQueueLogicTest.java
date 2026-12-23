@@ -48,6 +48,28 @@ public class SyncQueueLogicTest {
     }
 
     @Test
+    public void queuesAndRetriesOfflineCloudTripDeletionUntilDone() {
+        MemoryQueueStore store = new MemoryQueueStore();
+        store.add(new SyncQueueLogic.QueueItem(10, "local-1", "delete_trip",
+                "Xóa chuyến trên Cloud: Đà Lạt", "{\"cloudId\":\"cloud-xyz\"}",
+                SyncQueueLogic.STATUS_PENDING, 0, "", 1000, 1000));
+
+        SyncQueueLogic.BatchSummary offlineAttempt = SyncQueueLogic.processAll(store,
+                item -> new SyncQueueLogic.SendResult(false, false, "Mất kết nối"), 2000L);
+        assertEquals(1, offlineAttempt.failed());
+        assertEquals(SyncQueueLogic.STATUS_FAILED, store.get(10).status());
+
+        SyncQueueLogic.BatchSummary onlineAttempt = SyncQueueLogic.processAll(store, item -> {
+            assertEquals("delete_trip", item.action());
+            assertTrue(item.payloadJson().contains("cloud-xyz"));
+            return new SyncQueueLogic.SendResult(true, false, "Đã xóa chuyến đi trên Cloud.");
+        }, 3000L);
+        assertEquals(1, onlineAttempt.succeeded());
+        assertEquals(SyncQueueLogic.STATUS_DONE, store.get(10).status());
+        assertEquals(2, store.get(10).attempts());
+    }
+
+    @Test
     public void mapsAllStatusesToReadableVietnameseLabels() {
         assertTrue(SyncQueueLogic.statusLabel(SyncQueueLogic.STATUS_PENDING).contains("Chờ gửi"));
         assertTrue(SyncQueueLogic.statusLabel(SyncQueueLogic.STATUS_DONE).contains("Đã gửi"));

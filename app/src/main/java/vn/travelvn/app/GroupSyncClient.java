@@ -122,6 +122,65 @@ final class GroupSyncClient {
         }
     }
 
+    static SyncOutcome deleteCloudTrip(Context context, String cloudId) {
+        if (cloudId == null || cloudId.trim().isEmpty()) {
+            return new SyncOutcome(true, false, "Không có mã chuyến Cloud cần xóa.", null, 0);
+        }
+        try {
+            TravelCloud.Response res = TravelCloud.backendRequest(context, "DELETE",
+                    "/api/trips/" + URLEncoder.encode(cloudId.trim(), "UTF-8"), null);
+            if (res.status() == 200 || res.status() == 204 || res.status() == 404) {
+                return new SyncOutcome(true, false, "Đã xóa chuyến đi trên Cloud.", null, 0);
+            }
+            return new SyncOutcome(false, false,
+                    res.body().optString("error", "Chưa xóa được chuyến trên Cloud (HTTP " + res.status() + ")."),
+                    null, 0);
+        } catch (Exception error) {
+            return new SyncOutcome(false, false,
+                    error.getMessage() != null ? error.getMessage() : "Mất kết nối khi xóa chuyến trên Cloud.", null, 0);
+        }
+    }
+
+    static SyncOutcome pullAllCloudTrips(Context context, SharedPreferences prefs, TripRepository repo) {
+        try {
+            TravelCloud.Response res = TravelCloud.backendRequest(context, "GET", "/api/trips", null);
+            if (res.status() != 200) {
+                return new SyncOutcome(false, false,
+                        res.body().optString("error", "Chưa tải được danh sách chuyến đi (HTTP " + res.status() + ")."),
+                        null, 0);
+            }
+            JSONArray list = res.body().optJSONArray("trips");
+            if (list == null || list.length() == 0) {
+                return new SyncOutcome(true, false, "Tài khoản chưa có chuyến đi nào trên Cloud.", null, 0);
+            }
+            java.util.Set<String> dirtyIds = new java.util.HashSet<>();
+            for (SyncQueueLogic.QueueItem q : repo.loadSyncQueue(false)) {
+                if (!SyncQueueLogic.STATUS_DONE.equals(q.status())) dirtyIds.add(q.tripId());
+            }
+            int applied = 0;
+            int skippedDirty = 0;
+            for (int i = 0; i < list.length(); i++) {
+                JSONObject cloudTrip = list.optJSONObject(i);
+                if (cloudTrip == null) continue;
+                String id = cloudTrip.optString("id", "");
+                if (id.isEmpty()) continue;
+                if (dirtyIds.contains(id)) {
+                    skippedDirty++;
+                    continue;
+                }
+                applyCloudTripToLocal(context, prefs, repo, cloudTrip);
+                applied++;
+            }
+            String msg = "Đã tải " + applied + " chuyến đi từ Cloud."
+                    + (skippedDirty > 0 ? " (Giữ nguyên " + skippedDirty + " chuyến đang có thay đổi chờ gửi.)" : "");
+            return new SyncOutcome(true, false, msg, null, applied);
+        } catch (Exception error) {
+            return new SyncOutcome(false, false,
+                    error.getMessage() != null ? error.getMessage() : "Không thể kết nối máy chủ để tải chuyến đi.",
+                    null, 0);
+        }
+    }
+
     static SyncOutcome createInvite(Context context, TripRepository repo, String tripId, String role) {
         try {
             TravelDb.SyncMetaRow meta = repo.loadSyncMeta(tripId);
@@ -149,7 +208,7 @@ final class GroupSyncClient {
             TravelDb.SyncMetaRow meta = repo.loadSyncMeta(tripId);
             String cloudId = (meta != null && !meta.cloudId().isEmpty()) ? meta.cloudId() : tripId;
             TravelCloud.Response res = TravelCloud.backendRequest(context, "DELETE",
-                    "/api/trips/" + cloudId + "/invites/" + code.trim().toUpperCase(), null);
+                    "/api/trips/" + cloudId + "/invites/" + code.trim().toUpperCase(java.util.Locale.ROOT), null);
             if (res.status() == 200) {
                 if (meta != null) {
                     repo.saveSyncMeta(new TravelDb.SyncMetaRow(tripId, meta.cloudId(), meta.version(),
@@ -166,7 +225,7 @@ final class GroupSyncClient {
 
     static SyncOutcome joinByCode(Context context, String code) {
         try {
-            String clean = code.trim().toUpperCase().replaceAll("[^A-Z0-9]", "");
+            String clean = code.trim().toUpperCase(java.util.Locale.ROOT).replaceAll("[^A-Z0-9]", "");
             if (clean.length() < 4) return new SyncOutcome(false, false, "Mã mời không hợp lệ.", null, 0);
             TravelCloud.Response res = TravelCloud.backendRequest(context, "POST",
                     "/api/invites/" + clean + "/join", new JSONObject());

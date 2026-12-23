@@ -647,6 +647,19 @@ final class TravelDb extends SQLiteOpenHelper {
         getWritableDatabase().delete("sync_queue", "trip_id = ?", new String[]{tripId});
     }
 
+    void clearAllSyncData() {
+        SQLiteDatabase db = getWritableDatabase();
+        db.beginTransaction();
+        try {
+            db.delete("trip_sync", null, null);
+            db.delete("sync_queue", null, null);
+            db.delete("reminders", null, null);
+            db.setTransactionSuccessful();
+        } finally {
+            db.endTransaction();
+        }
+    }
+
     void saveExpenses(String tripId, JSONArray array) {
         SQLiteDatabase db = getWritableDatabase();
         db.beginTransaction();

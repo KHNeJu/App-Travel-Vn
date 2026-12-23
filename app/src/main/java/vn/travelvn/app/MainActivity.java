@@ -74,7 +74,7 @@ public final class MainActivity extends TravelScreen {
     static int WHITE = Color.WHITE;
     static int GREEN = 0xFF086644;
     static int RED = 0xFFAA3030;
-    private static final String[] TABS = {"Trang chủ", "Khám phá", "Kỷ niệm", "Menu"};
+    private static final int[] TAB_LABELS = {R.string.tab_home, R.string.tab_explore, R.string.tab_memories, R.string.tab_menu};
     private static final String[] EXPLORE_FILTERS = {"Tất cả", "Cẩm nang", "Chỗ ở", "Tham quan", "Ăn uống",
             "Biển", "Thiên nhiên", "Cà phê", "Lịch sử", "Giải trí", "Mua sắm"};
     static final int HOME = 0, EXPLORE = 1, MEMORIES = 2, MENU = 3, TRIPS = 4, CALENDAR = 5;
@@ -123,6 +123,7 @@ public final class MainActivity extends TravelScreen {
     int day;
     int section;
     private int tripUtilityTab = -1;
+    private boolean inMenuSubpage;
     Trip trip;
     private boolean openingRoute;
     private String discoverFilter = "Tất cả";
@@ -384,6 +385,7 @@ public final class MainActivity extends TravelScreen {
             showWizard();
         } else if (trip != null && tripUtilityTab >= 0) { tripUtilityTab = -1; showTab(TRIPS); }
         else if (trip != null) navigate(TRIPS);
+        else if (inMenuSubpage) showTab(MENU);
         else if (tab != HOME) navigate(HOME);
         else super.onBackPressed();
     }
@@ -391,6 +393,7 @@ public final class MainActivity extends TravelScreen {
     private void navigate(int selected) {
         trip = null;
         tripUtilityTab = -1;
+        inMenuSubpage = false;
         discoverFilter = "Tất cả";
         showTab(selected);
     }
@@ -412,6 +415,7 @@ public final class MainActivity extends TravelScreen {
 
     void showTab(int selected) {
         tab = selected;
+        inMenuSubpage = false;
         root.removeAllViews();
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
@@ -445,8 +449,9 @@ public final class MainActivity extends TravelScreen {
         LinearLayout nav = row();
         nav.setBackgroundColor(WHITE);
         nav.setElevation(dp(2));
-        for (int i = 0; i < TABS.length; i++) {
+        for (int i = 0; i < TAB_LABELS.length; i++) {
             int index = i;
+            String tabTitle = getString(TAB_LABELS[i]);
             LinearLayout item = column();
             item.setGravity(Gravity.CENTER);
             item.setBackground(new RippleDrawable(ColorStateList.valueOf(TINT), rounded(WHITE, 8), null));
@@ -457,9 +462,9 @@ public final class MainActivity extends TravelScreen {
             badge.addView(new TravelIcon(this, NAV_ICONS[i], color),
                     new FrameLayout.LayoutParams(dp(21), dp(21), Gravity.CENTER));
             item.addView(badge, new LinearLayout.LayoutParams(dp(51), dp(29)));
-            TextView label = line(item, TABS[i], 11, color, active);
+            TextView label = line(item, tabTitle, 11, color, active);
             label.setGravity(Gravity.CENTER);
-            item.setContentDescription(TABS[i]);
+            item.setContentDescription(tabTitle);
             item.setSelected(active);
             item.setFocusable(true);
             item.setOnClickListener(view -> navigate(index));
@@ -574,7 +579,7 @@ public final class MainActivity extends TravelScreen {
         weatherBadge.setTextSize(12);
         weatherBadge.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         weatherBadge.setPadding(dp(10), dp(6), dp(10), dp(6));
-        weatherBadge.setBackground(rounded(0xEEFFFFFF, 16));
+        weatherBadge.setBackground(rounded(TravelAppearance.isDark(this) ? 0xDD1B2633 : 0xEEFFFFFF, 16));
         weatherBadge.setVisibility(View.GONE);
         FrameLayout.LayoutParams weatherPos = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.END);
         weatherPos.setMargins(dp(12), dp(12), dp(12), 0);
@@ -1020,7 +1025,7 @@ public final class MainActivity extends TravelScreen {
         gap(content, 12);
         LinearLayout panel = card(content, WHITE);
         TravelDb.ReminderRow reminder = selectedTrip.id().isEmpty() ? null
-                : TravelDb.get(this).loadReminder(selectedTrip.id());
+                : tripRepository.loadReminder(selectedTrip.id());
         if (reminder != null && reminder.enabled()) {
             line(panel, "🔔 Đang bật nhắc lịch", 16, GREEN, true);
             gap(panel, 4);
@@ -1240,6 +1245,9 @@ public final class MainActivity extends TravelScreen {
                         return;
                     }
                     String id = item.id();
+                    TravelDb.SyncMetaRow cloudMeta = tripRepository.loadSyncMeta(id);
+                    String cloudIdToDelete = (cloudMeta != null && !cloudMeta.cloudId().isEmpty())
+                            ? cloudMeta.cloudId() : "";
                     tripRepository.deleteTrip(id);
                     TripReminder.cancelAndRemove(this, id);
                     for (JournalEntry note : loadJournal("journal:" + id)) deleteJournalPhoto(note.photo());
@@ -1259,8 +1267,23 @@ public final class MainActivity extends TravelScreen {
                             .remove("chat:" + id)
                             .remove("coords:" + id)
                             .apply();
+                    if (!cloudIdToDelete.isEmpty()) {
+                        String payloadJson = "{\"cloudId\":\"" + cloudIdToDelete.replace("\"", "") + "\"}";
+                        long qId = tripRepository.enqueueSyncChange(id, "delete_trip",
+                                "Xóa chuyến trên Cloud: " + item.title(), payloadJson);
+                        if (TravelCloud.available(this) && qId > 0) {
+                            new Thread(() -> {
+                                GroupSyncClient.SyncOutcome out = GroupSyncClient.deleteCloudTrip(this, cloudIdToDelete);
+                                tripRepository.updateSyncQueueStatus(qId,
+                                        out.ok() ? SyncQueueLogic.STATUS_DONE : SyncQueueLogic.STATUS_FAILED,
+                                        1, out.ok() ? "" : out.message(), System.currentTimeMillis());
+                            }, "travel-cloud-delete-trip").start();
+                        }
+                    }
                     if (trip != null && trip.id().equals(item.id())) trip = null;
-                    notifyUser("Đã xóa chuyến đi.");
+                    notifyUser(cloudIdToDelete.isEmpty() || TravelCloud.available(this)
+                            ? "Đã xóa chuyến đi."
+                            : "Đã xóa trên thiết bị và xếp hàng chờ xóa trên Cloud.");
                     showTab(trip == null ? TRIPS : tab);
                 }).show();
     }
@@ -1293,6 +1316,18 @@ public final class MainActivity extends TravelScreen {
         joinLp.setMarginStart(dp(8));
         actions.addView(joinBtn, joinLp);
         content.addView(actions);
+        if (TravelCloud.available(this)) {
+            gap(content, 8);
+            TextView pullBtn = action("☁️ Tải chuyến đi từ Cloud", WHITE, BLUE, () ->
+                    TripGroupDialog.pullAllTripsFromCloud(this, () -> {
+                        reloadTrips();
+                        showTab(TRIPS);
+                    }));
+            GradientDrawable pullBg = rounded(WHITE, 18);
+            pullBg.setStroke(dp(1), BORDER);
+            pullBtn.setBackground(pullBg);
+            content.addView(pullBtn);
+        }
         int pendingSync = tripRepository.countPendingSyncQueue();
         if (pendingSync > 0) {
             gap(content, 8);
@@ -2850,6 +2885,7 @@ public final class MainActivity extends TravelScreen {
 
     private LinearLayout menuPage(String title, String subtitle) {
         showTab(MENU);
+        inMenuSubpage = true;
         content.removeAllViews();
         TextView back = action("‹  Menu", PAGE, BLUE, () -> showTab(MENU));
         back.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
@@ -2914,9 +2950,31 @@ public final class MainActivity extends TravelScreen {
             if (item.attempts() > 0) details += " · Số lần thử: " + item.attempts();
             if (!item.lastError().isEmpty()) details += " · " + item.lastError();
             line(rowCard, details, 12, MUTED, false);
+            if (!SyncQueueLogic.STATUS_DONE.equals(item.status())) {
+                gap(rowCard, 6);
+                TextView retryOne = action("↻ Gửi lại mục này", TINT, BLUE, () ->
+                        TripGroupDialog.retryQueueItem(this, item, () -> {
+                            reloadTrips();
+                            showSyncQueuePage();
+                        }));
+                retryOne.setMinHeight(dp(36));
+                retryOne.setTextSize(12);
+                rowCard.addView(retryOne);
+            }
         }
         if (pending > 0) page.addView(action("↻ Gửi lại tất cả", BLUE, WHITE,
-                () -> TripGroupDialog.retryAllPendingQueue(this, this::showSyncQueuePage)));
+                () -> TripGroupDialog.retryAllPendingQueue(this, () -> {
+                    reloadTrips();
+                    showSyncQueuePage();
+                })));
+        if (TravelCloud.available(this)) {
+            gap(page, 8);
+            page.addView(action("☁️ Tải chuyến đi từ Cloud", TINT, BLUE,
+                    () -> TripGroupDialog.pullAllTripsFromCloud(this, () -> {
+                        reloadTrips();
+                        showSyncQueuePage();
+                    })));
+        }
         if (items.stream().anyMatch(item -> SyncQueueLogic.STATUS_DONE.equals(item.status()))) {
             gap(page, 8);
             page.addView(action("Dọn mục đã gửi", WHITE, RED, () -> {
@@ -2935,7 +2993,7 @@ public final class MainActivity extends TravelScreen {
             int index = i;
             String mark = current.equals(values[i]) ? "✓  " : "";
             page.addView(action(mark + modes[i], current.equals(values[i]) ? BLUE : WHITE,
-                    current.equals(values[i]) ? Color.WHITE : NAVY, () -> {
+                    current.equals(values[i]) ? WHITE : NAVY, () -> {
                         TravelAppearance.setMode(this, values[index]);
                         recreate();
                     }));
@@ -2960,8 +3018,16 @@ public final class MainActivity extends TravelScreen {
                 for (Trip t : new ArrayList<>(trips)) {
                     if (!t.id().isEmpty()) TripReminder.cancelAndRemove(this, t.id());
                 }
+                String uid = TravelCloud.session(this).optString("uid", "").trim();
+                if (!uid.isEmpty()) {
+                    File avatarFile = TravelCloud.avatar(this, uid);
+                    if (avatarFile.isFile()) avatarFile.delete();
+                    File coverFile = TravelCloud.cover(this, uid);
+                    if (coverFile.isFile()) coverFile.delete();
+                }
                 storage.edit().clear().apply();
                 tripRepository.syncFromPreferences(storage);
+                tripRepository.clearAllSyncData();
                 TravelCloud.signOut(this);
                 String finalMsg = cloudMsg.isEmpty()
                         ? "Đã xóa toàn bộ dữ liệu trên thiết bị."

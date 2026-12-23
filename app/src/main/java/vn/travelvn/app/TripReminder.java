@@ -23,33 +23,28 @@ final class TripReminder {
                 .putExtra(ReminderReceiver.EXTRA_TITLE, title)
                 .putExtra(ReminderReceiver.EXTRA_BODY, body)
                 .putExtra(ReminderReceiver.EXTRA_NOTIF_ID, requestCode);
-        int flags = PendingIntent.FLAG_UPDATE_CURRENT
-                | (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? PendingIntent.FLAG_IMMUTABLE : 0);
+        int flags = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
         PendingIntent pending = PendingIntent.getBroadcast(context, requestCode, intent, flags);
         long safeTime = Math.max(System.currentTimeMillis() + 3_000L, triggerAtMs);
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, safeTime, pending);
-        } else {
-            alarm.set(AlarmManager.RTC_WAKEUP, safeTime, pending);
-        }
+        alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, safeTime, pending);
         return true;
     }
 
     static boolean saveAndSchedule(Context context, String tripId, long triggerAtMs, String title, String body) {
         int code = codeForTrip(tripId);
-        TravelDb.get(context).saveReminder(new TravelDb.ReminderRow(tripId, code, triggerAtMs, title, body, true));
+        new TripRepository(context).saveReminder(new TravelDb.ReminderRow(tripId, code, triggerAtMs, title, body, true));
         return schedule(context, code, triggerAtMs, title, body);
     }
 
     static void cancelAndRemove(Context context, String tripId) {
         cancel(context, codeForTrip(tripId));
-        TravelDb.get(context).deleteReminder(tripId);
+        new TripRepository(context).deleteReminder(tripId);
     }
 
     static void rescheduleOnDateChange(Context context, String tripId, String tripTitle,
                                        String destination, long newStartAt, int missingPack) {
-        TravelDb db = TravelDb.get(context);
-        TravelDb.ReminderRow existing = db.loadReminder(tripId);
+        TripRepository repo = new TripRepository(context);
+        TravelDb.ReminderRow existing = repo.loadReminder(tripId);
         if (existing == null || !existing.enabled()) return;
         if (newStartAt <= 0) {
             cancelAndRemove(context, tripId);
@@ -62,13 +57,13 @@ final class TripReminder {
     }
 
     static int restoreAllAfterBoot(Context context) {
-        TravelDb db = TravelDb.get(context);
-        List<TravelDb.ReminderRow> saved = db.loadAllEnabledReminders();
+        TripRepository repo = new TripRepository(context);
+        List<TravelDb.ReminderRow> saved = repo.loadAllEnabledReminders();
         long now = System.currentTimeMillis();
         int restored = 0;
         for (TravelDb.ReminderRow row : saved) {
             if (row.triggerAt() <= now - 5 * 60_000L) {
-                db.deleteReminder(row.tripId());
+                repo.deleteReminder(row.tripId());
                 continue;
             }
             if (schedule(context, row.requestCode(), row.triggerAt(), row.title(), row.body())) {
@@ -89,8 +84,7 @@ final class TripReminder {
         AlarmManager alarm = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
         if (alarm == null) return;
         Intent intent = new Intent(context, ReminderReceiver.class);
-        int flags = PendingIntent.FLAG_NO_CREATE
-                | (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? PendingIntent.FLAG_IMMUTABLE : 0);
+        int flags = PendingIntent.FLAG_NO_CREATE | PendingIntent.FLAG_IMMUTABLE;
         PendingIntent pending = PendingIntent.getBroadcast(context, requestCode, intent, flags);
         if (pending != null) {
             alarm.cancel(pending);

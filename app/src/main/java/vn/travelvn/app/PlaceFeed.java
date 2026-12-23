@@ -439,64 +439,108 @@ final class PlaceFeed {
         panel.addView(divider, new LinearLayout.LayoutParams(-1, host.dp(1)));
     }
 
-    private ExplorePhoto lookupSmartIllustration(Place place) {
-        ExplorePhoto specific = place.illustration();
-        if (specific != null) return specific;
-        String t = TravelCatalog.fold(place.title()).toLowerCase(Locale.ROOT);
-        String a = TravelCatalog.fold(place.area()).toLowerCase(Locale.ROOT);
+    /**
+     * Chọn ảnh minh họa phù hợp theo đúng địa danh hoặc loại hình + từ khóa
+     * (không gán trùng 1 ảnh tỉnh cho toàn bộ quán ăn, đền chùa, hồ nước, khách sạn).
+     */
+    static String resolveIllustrationKey(String title, String area, String category, String explicitIllustration) {
+        if (explicitIllustration != null && !explicitIllustration.trim().isEmpty()) {
+            return explicitIllustration.trim();
+        }
+        String t = TravelCatalog.fold(title == null ? "" : title).toLowerCase(Locale.ROOT);
+        String cat = category == null ? "" : category.split("\\|", 2)[0].trim();
 
-        if (t.contains("vung tau") || a.contains("vung tau") || t.contains("bai sau") || t.contains("nghin phong") || t.contains("kito") || t.contains("hai dang")) {
-            return ExplorePhoto.lookup("bai_sau");
+        // 1. Khớp chính xác theo tên địa danh nổi tiếng (chỉ khớp tên, không áp blanket theo tên tỉnh)
+        if (t.contains("tra su")) return "tra_su";
+        if (t.contains("chua cau")) return "chua_cau";
+        if (t.contains("chua doi")) return "chua_doi";
+        if (t.contains("den do")) return "den_do";
+        if (t.contains("van mieu")) return "van_mieu";
+        if (t.contains("ba dinh") || t.contains("lang bac") || t.contains("lang chu tich")) return "ba_dinh";
+        if (t.contains("hoan kiem")) return "ho_hoan_kiem";
+        if (t.contains("ho tay")) return "ho_tay";
+        if (t.contains("thang long")) return "thang_long";
+        if (t.contains("nha hat lon")) return "nha_hat_lon";
+        if (t.contains("dinh doc lap")) return "dinh_doc_lap";
+        if (t.contains("ben thanh")) return "ben_thanh";
+        if (t.contains("dong xuan")) return "dong_xuan";
+        if (t.contains("dong ba")) return "dong_ba";
+        if (t.contains("cho da lat")) return "cho_da_lat";
+        if (t.contains("ga da lat")) return "ga_da_lat";
+        if (t.contains("cai rang")) return "cai_rang";
+        if (t.contains("ao ba om")) return "ao_ba_om";
+        if (t.contains("bai sau")) return "bai_sau";
+        if (t.contains("my khe")) return "my_khe";
+        if (t.contains("ha long")) return "vinh_ha_long";
+        if (t.contains("vinh hy")) return "vinh_vinh_hy";
+        if (t.contains("ganh da dia")) return "ganh_da_dia";
+        if (t.contains("doi cat")) return "doi_cat_mui_ne";
+        if (t.contains("ban gioc")) return "cao_bang";
+        if (t.contains("ma pi leng")) return "ha_giang";
+        if (t.contains("mu cang chai")) return "mu_cang_chai";
+        if (t.contains("phong nha") || t.contains("ke bang")) return "phong_nha";
+        if (t.contains("cat tien")) return "cat_tien";
+        if (t.contains("tram chim")) return "tram_chim";
+        if (t.contains("u minh")) return "u_minh_thuong";
+        if (t.contains("xuan thuy")) return "xuan_thuy";
+        if (t.contains("mui ca mau")) return "mui_ca_mau";
+        if (t.contains("suoi tien")) return "suoi_tien";
+        if (t.contains("ca phe giang")) return "ca_phe_giang";
+        if (t.contains("metropole")) return "metropole";
+
+        // 2. Chọn theo đúng loại hình & từ khóa theo ranh giới từ (tránh khớp nhầm như "mộc" -> "ốc")
+        String padded = " " + t + " ";
+        int hash = Math.abs((title == null ? "" : title).hashCode());
+        if ("Cà phê".equals(cat) || containsAny(padded, " cafe ", " ca phe ", " coffee ", " tra sua ", " tea ", " bakery ", " tiem banh ")) {
+            String[] cafePool = {"coffee", "ca_phe_giang"};
+            return cafePool[hash % cafePool.length];
         }
-        if (t.contains("hoi an") || a.contains("hoi an") || t.contains("chua cau")) {
-            return ExplorePhoto.lookup("chua_cau");
+        if ("Chỗ ở".equals(cat) || containsAny(padded, " hotel ", " khach san ", " homestay ", " resort ", " nha nghi ", " villa ", " hostel ")) {
+            String[] stayPool = {"hotel_room", "metropole", "intercontinental_nha_trang", "intercontinental_hanoi"};
+            return stayPool[hash % stayPool.length];
         }
-        if (t.contains("hue") || a.contains("hue") || t.contains("dong ba") || t.contains("ngo mon")) {
-            return ExplorePhoto.lookup("dong_ba");
+        if ("Ăn uống".equals(cat) || containsAny(padded, " bun ", " pho ", " com ", " mi ", " hu tieu ", " banh ", " lau ", " nuong ", " hai san ", " quan an ", " nha hang ", " oc ")) {
+            return "food";
         }
-        if (t.contains("da lat") || a.contains("da lat") || t.contains("ho xuan huong")) {
-            return ExplorePhoto.lookup("cho_da_lat");
+        if (containsAny(padded, " mieu ", " chua ", " den ", " dinh ", " nha tho ", " thap ", " thanh co ", " bao tang ", " di tich ") || "Lịch sử".equals(cat)) {
+            String[] heritagePool = {"chua_doi", "den_do", "van_mieu", "chua_cau", "thang_long", "thanh_co_quang_tri"};
+            return heritagePool[hash % heritagePool.length];
         }
-        if (t.contains("nha trang") || a.contains("nha trang") || t.contains("hon tam")) {
-            return ExplorePhoto.lookup("intercontinental_nha_trang");
+        if (containsAny(padded, " ho ", " ao ", " dam ", " thac ", " suoi ", " song ")) {
+            String[] waterPool = {"ho_hoa_binh", "ao_ba_om", "ho_hoan_kiem", "ho_tay", "cao_bang"};
+            return waterPool[hash % waterPool.length];
         }
-        if (t.contains("phu quoc") || a.contains("phu quoc")) {
-            return ExplorePhoto.lookup("my_khe");
+        if (containsAny(padded, " bien ", " bai ", " dao ", " vinh ", " mui ", " ganh ") || "Biển".equals(cat)) {
+            String[] beachPool = {"my_khe", "bai_sau", "vinh_vinh_hy", "vinh_ha_long", "ganh_da_dia"};
+            return beachPool[hash % beachPool.length];
         }
-        if (t.contains("mui ne") || a.contains("mui ne") || t.contains("phan thiet") || t.contains("doi cat")) {
-            return ExplorePhoto.lookup("doi_cat_mui_ne");
+        if (containsAny(padded, " cho ", " sieu thi ", " trung tam thuong mai ", " plaza ", " mall ", " mart ") || "Mua sắm".equals(cat)) {
+            String[] marketPool = {"ben_thanh", "dong_xuan", "dong_ba", "cho_da_lat", "cai_rang"};
+            return marketPool[hash % marketPool.length];
         }
-        if (t.contains("ha long") || a.contains("ha long") || a.contains("quang ninh")) {
-            return ExplorePhoto.lookup("vinh_ha_long");
+        if (containsAny(padded, " rung ", " vuon ", " nui ", " doi ", " canh dong ", " cong vien ", " hang ", " dong ") || "Thiên nhiên".equals(cat) || "Thắng cảnh".equals(cat)) {
+            String[] naturePool = {"cat_tien", "tram_chim", "mu_cang_chai", "xuan_thuy", "u_minh_thuong", "phong_nha"};
+            return naturePool[hash % naturePool.length];
         }
-        if (t.contains("ha giang") || a.contains("ha giang") || t.contains("ma pi leng")) {
-            return ExplorePhoto.lookup("ha_giang");
+        if ("Giải trí".equals(cat)) {
+            String[] funPool = {"suoi_tien", "nha_hat_lon", "ho_hoan_kiem"};
+            return funPool[hash % funPool.length];
         }
-        if (t.contains("sa pa") || a.contains("sa pa") || t.contains("fansipan")) {
-            return ExplorePhoto.lookup("ha_giang");
+        String[] generalPool = {"chua_cau", "nha_hat_lon", "ho_hoan_kiem", "dinh_doc_lap", "ga_da_lat", "cai_rang"};
+        return generalPool[hash % generalPool.length];
+    }
+
+    private static boolean containsAny(String haystack, String... needles) {
+        for (String needle : needles) {
+            if (haystack.contains(needle)) return true;
         }
-        if (t.contains("dinh doc lap") || t.contains("ben thanh") || a.contains("ho chi minh") || a.contains("sai gon")) {
-            return ExplorePhoto.lookup(t.contains("ben thanh") ? "ben_thanh" : "dinh_doc_lap");
-        }
-        if (t.contains("hoan kiem") || t.contains("ba dinh") || t.contains("van mieu") || a.contains("ha noi")) {
-            return ExplorePhoto.lookup(t.contains("ba dinh") ? "ba_dinh" : "ho_hoan_kiem");
-        }
-        if (t.contains("cao bang") || a.contains("cao bang") || t.contains("ban gioc")) {
-            return ExplorePhoto.lookup("cao_bang");
-        }
-        if (t.contains("phong nha") || a.contains("quang binh") || t.contains("ke bang")) {
-            return ExplorePhoto.lookup("phong_nha");
-        }
-        if (t.contains("cai rang") || a.contains("can tho")) {
-            return ExplorePhoto.lookup("cai_rang");
-        }
-        if (t.contains("tra su") || a.contains("an giang")) {
-            return ExplorePhoto.lookup("tra_su");
-        }
-        if (t.contains("ca mau") || a.contains("ca mau")) {
-            return ExplorePhoto.lookup("mui_ca_mau");
-        }
-        return null;
+        return false;
+    }
+
+    private ExplorePhoto lookupSmartIllustration(Place place) {
+        String key = resolveIllustrationKey(place.title(), place.area(),
+                place.data.optString("category", category), place.data.optString("illustration"));
+        return ExplorePhoto.lookup(key);
     }
 
     private View photo(Place place, int height) {
@@ -511,15 +555,16 @@ final class PlaceFeed {
             photo.setImageBitmap(place.photo);
             return frame;
         }
-        ExplorePhoto specific = lookupSmartIllustration(place);
-        ExplorePhoto cover = specific == null ? ExplorePhoto.lookup(categoryContent(place).cover()) : specific;
+        ExplorePhoto exact = place.illustration();
+        ExplorePhoto cover = exact != null ? exact : lookupSmartIllustration(place);
+        if (cover == null) cover = ExplorePhoto.lookup(categoryContent(place).cover());
         if (cover != null) ExplorePhoto.bind(photo, cover.image());
         TextView note = new TextView(host);
-        if (specific == null) {
+        if (exact == null) {
             note.setText(height < 70 ? "Minh họa" : "Ảnh minh họa");
             note.setContentDescription("Ảnh minh họa theo hạng mục");
             note.setTextSize(height < 70 ? 9 : 11);
-            note.setTextColor(WHITE);
+            note.setTextColor(android.graphics.Color.WHITE);
             note.setBackground(host.round(0xD9102746, 8));
             note.setPadding(host.dp(4), host.dp(2), host.dp(4), host.dp(2));
             FrameLayout.LayoutParams badge = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.START);
@@ -536,7 +581,7 @@ final class PlaceFeed {
                 place.photo = cached.bitmap();
                 photo.setImageBitmap(cached.bitmap());
                 note.setVisibility(View.GONE);
-            } else if (TravelCloud.available(host)) {
+            } else if (exact == null && (!place.osm() || TravelCloud.available(host))) {
                 CommonsPhotoService.find(host, place.title(), place.area(), found -> {
                     if (found != null && found.bitmap() != null) {
                         place.photo = found.bitmap();
@@ -593,9 +638,9 @@ final class PlaceFeed {
     }
 
     private void details(Place place) {
-        Dialog dialog = new Dialog(host, android.R.style.Theme_Material_Light_NoActionBar);
+        Dialog dialog = new Dialog(host, TravelAppearance.isDark(host) ? R.style.AppTheme_Dark : R.style.AppTheme);
         LinearLayout root = host.column();
-        root.setBackgroundColor(WHITE);
+        root.setBackgroundColor(TravelScreen.WHITE);
         ScrollView scroll = new ScrollView(host);
         scroll.setVerticalScrollBarEnabled(false);
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
@@ -651,8 +696,18 @@ final class PlaceFeed {
         host.space(detail, 7);
         TextView intro = host.label(detail, description, 15, INK, false);
         intro.setLineSpacing(host.dp(3), 1);
+
+        // Thẻ thông tin nhanh (giờ mở cửa, giá tham khảo, thời lượng, khoảng cách, mẹo tham quan)
+        addQuickFactsCard(detail, place, placeHint, description, categoryInfo);
+
+        // Khu vực thư viện ảnh thực tế (nạp nhiều ảnh Wikimedia Commons theo địa điểm)
+        LinearLayout galleryBox = host.column();
+        galleryBox.setVisibility(View.GONE);
+        detail.addView(galleryBox);
+
         ExplorePhoto illustration = place.illustration();
-        ExplorePhoto credit = illustration == null ? ExplorePhoto.lookup(categoryInfo.cover()) : illustration;
+        ExplorePhoto resolvedCredit = illustration != null ? illustration : lookupSmartIllustration(place);
+        ExplorePhoto credit = resolvedCredit != null ? resolvedCredit : ExplorePhoto.lookup(categoryInfo.cover());
         TextView[] illustrativeCredit = {null};
         TextView[] commonsAction = {null};
         if (place.photo == null && credit != null) {
@@ -748,6 +803,27 @@ final class PlaceFeed {
                 }
             });
         }
+        // Tự động nạp bộ sưu tập ảnh thực tế (tối đa 4 ảnh) để xem nhiều góc của địa điểm
+        CommonsPhotoService.findGallery(host, place.title(), place.area(), 4, photos -> {
+            if (!dialog.isShowing() || photos == null || photos.isEmpty()) return;
+            CommonsPhotoService.Photo primary = photos.get(0);
+            if (primary != null && primary.bitmap() != null) {
+                if (commonsAction[0] != null) {
+                    showCommonsPhoto(place, cover, commonsAction[0], illustrativeCredit[0], primary);
+                } else {
+                    place.photo = primary.bitmap();
+                    ImageView hero = new ImageView(host);
+                    hero.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                    hero.setImageBitmap(primary.bitmap());
+                    cover.removeViewAt(0);
+                    cover.addView(hero, 0, new FrameLayout.LayoutParams(-1, -1));
+                    if (illustrativeCredit[0] != null) illustrativeCredit[0].setVisibility(View.GONE);
+                }
+            }
+            if (photos.size() >= 1) {
+                renderPhotoGallery(galleryBox, place.title(), photos);
+            }
+        });
         new Thread(() -> {
             try {
                 List<Place> allNearby = readOffline(place.area(), "Tất cả", "");
@@ -783,6 +859,163 @@ final class PlaceFeed {
                 // The main place remains available if the local suggestions cannot be loaded.
             }
         }, "travel-nearby-places").start();
+    }
+
+    private void addQuickFactsCard(LinearLayout detail, Place place, RegionalGuide.PlaceHint hint,
+                                   String description, CategoryContent categoryInfo) {
+        String cat = categoryLabel(place);
+        String t = TravelCatalog.fold(place.title()).toLowerCase(Locale.ROOT);
+
+        String openHours = switch (cat) {
+            case "Ăn uống" -> t.contains("dem") ? "17:00 – 23:30 (tham khảo)" : "06:30 – 21:30 (tham khảo)";
+            case "Cà phê" -> "07:00 – 22:00 (tham khảo)";
+            case "Chỗ ở" -> "Nhận phòng 14:00 · Trả phòng 12:00";
+            case "Mua sắm" -> t.contains("dem") ? "17:30 – 23:00 (tham khảo)" : "07:30 – 21:00 (tham khảo)";
+            case "Biển" -> "Mở tự do cả ngày (đẹp nhất 06:00–09:00 & 15:30–18:00)";
+            default -> "07:00 – 17:30 (tham khảo)";
+        };
+        JSONArray realHours = place.data.optJSONArray("hours");
+        if (realHours != null && realHours.length() > 0) {
+            openHours = realHours.optString(0, openHours);
+        }
+
+        String duration = switch (cat) {
+            case "Ăn uống", "Cà phê" -> "45 phút – 1,5 giờ";
+            case "Chỗ ở" -> "1 – 3 đêm";
+            case "Mua sắm" -> "1 – 2 giờ";
+            case "Biển", "Thiên nhiên", "Thắng cảnh", "Giải trí" -> "2 – 4 giờ";
+            default -> "1,5 – 3 giờ";
+        };
+
+        String cost = hint != null ? hint.priceRange() : "";
+        if (cost.isEmpty() && description != null) {
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\((~?[^()]{3,32}(?:k|đ|₫|VND|miễn phí)[^()]*)\\)",
+                    java.util.regex.Pattern.CASE_INSENSITIVE).matcher(description);
+            if (m.find()) cost = m.group(1).trim();
+        }
+        if (cost.isEmpty()) {
+            cost = switch (cat) {
+                case "Ăn uống" -> "~35k – 120k ₫ / người";
+                case "Cà phê" -> "~25k – 65k ₫ / đồ uống";
+                case "Chỗ ở" -> "~350k – 1.500k ₫ / đêm";
+                case "Biển" -> "Miễn phí tham quan (gửi xe/dịch vụ riêng)";
+                default -> "Miễn phí hoặc ~30k – 150k ₫ / vé";
+            };
+        }
+
+        String locationLine = place.area() + ", Việt Nam";
+        if (place.hasLocation()) {
+            double lat = place.data.optDouble("lat", Double.NaN);
+            double lon = place.data.optDouble("lon", Double.NaN);
+            PlaceIndex.Coords center = PlaceIndex.areaCenter(host.getApplicationContext(), place.area());
+            if (center != null && !Double.isNaN(lat) && !Double.isNaN(lon)) {
+                double distKm = haversineKm(lat, lon, center.lat(), center.lon());
+                if (distKm < 0.2) locationLine = "Ngay trung tâm " + place.area();
+                else locationLine = String.format(VI, "Cách trung tâm %s khoảng %.1f km", place.area(), distKm);
+            }
+        }
+
+        String tip = switch (cat) {
+            case "Thiên nhiên", "Thắng cảnh" -> "Nên đi sáng sớm hoặc chiều mát để có ánh sáng đẹp, mang giày đi bộ và kiểm tra thời tiết trước.";
+            case "Lịch sử" -> "Nên mặc trang phục lịch sự khi vào đền/chùa/di tích và kiểm tra giờ nghỉ trưa.";
+            case "Biển" -> "Mang kem chống nắng, kính mát và xem trước dự báo gió/mưa.";
+            case "Ăn uống" -> "Nên hỏi giá trước với món hải sản/đặc sản theo thời giá và đi sớm tránh giờ cao điểm.";
+            case "Cà phê" -> "Phù hợp nghỉ chân giữa các chặng tham quan trong ngày.";
+            default -> categoryInfo.tip();
+        };
+
+        host.space(detail, 16);
+        LinearLayout card = host.column();
+        card.setPadding(host.dp(14), host.dp(12), host.dp(14), host.dp(12));
+        android.graphics.drawable.GradientDrawable bg = host.round(TravelScreen.PAGE, 18);
+        bg.setStroke(host.dp(1), TravelScreen.BORDER);
+        card.setBackground(bg);
+
+        host.label(card, "ℹ️ Thông tin tham khảo", 15, TravelScreen.INK, true);
+        host.space(card, 8);
+        addFactRow(card, "🕒 Giờ mở cửa", openHours);
+        addFactRow(card, "💰 Chi phí / Vé", cost);
+        addFactRow(card, "⏱️ Thời lượng", duration);
+        addFactRow(card, "📍 Vị trí", locationLine);
+        host.space(card, 4);
+        TextView tipView = host.label(card, "💡 Mẹo: " + tip, 13, TravelScreen.MUTED, false);
+        tipView.setLineSpacing(host.dp(2), 1f);
+        detail.addView(card, new LinearLayout.LayoutParams(-1, -2));
+    }
+
+    private void addFactRow(LinearLayout parent, String label, String value) {
+        LinearLayout row = new LinearLayout(host);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setPadding(0, host.dp(3), 0, host.dp(3));
+        TextView k = host.label(row, label, 13, TravelScreen.MUTED, true);
+        k.setLayoutParams(new LinearLayout.LayoutParams(host.dp(116), -2));
+        TextView v = host.label(row, value, 13, TravelScreen.INK, false);
+        v.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
+        parent.addView(row);
+    }
+
+    private static double haversineKm(double lat1, double lon1, double lat2, double lon2) {
+        double r = 6371.0;
+        double dLat = Math.toRadians(lat2 - lat1);
+        double dLon = Math.toRadians(lon2 - lon1);
+        double a = Math.sin(dLat / 2) * Math.sin(dLat / 2)
+                + Math.cos(Math.toRadians(lat1)) * Math.cos(Math.toRadians(lat2))
+                * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+        return r * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    private void renderPhotoGallery(LinearLayout galleryBox, String placeTitle, List<CommonsPhotoService.Photo> photos) {
+        galleryBox.removeAllViews();
+        host.space(galleryBox, 18);
+        host.label(galleryBox, "📸 Hình ảnh thực tế (" + photos.size() + ")", 18, TravelScreen.INK, true);
+        host.label(galleryBox, "Chạm vào ảnh để xem lớn kèm nguồn Wikimedia Commons", 12, TravelScreen.MUTED, false);
+        host.space(galleryBox, 8);
+
+        HorizontalScrollView scroll = new HorizontalScrollView(host);
+        scroll.setHorizontalScrollBarEnabled(false);
+        LinearLayout strip = new LinearLayout(host);
+        strip.setOrientation(LinearLayout.HORIZONTAL);
+        for (int i = 0; i < photos.size(); i++) {
+            CommonsPhotoService.Photo item = photos.get(i);
+            if (item == null || item.bitmap() == null) continue;
+            FrameLayout card = new FrameLayout(host);
+            card.setBackground(host.round(TravelScreen.PALE, 16));
+            card.setClipToOutline(true);
+            ImageView iv = new ImageView(host);
+            iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            iv.setImageBitmap(item.bitmap());
+            iv.setContentDescription("Ảnh " + (i + 1) + " của " + placeTitle);
+            card.addView(iv, new FrameLayout.LayoutParams(-1, -1));
+            card.setOnClickListener(v -> showPhotoFullscreen(placeTitle, item));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(host.dp(186), host.dp(126));
+            if (i < photos.size() - 1) lp.setMarginEnd(host.dp(10));
+            strip.addView(card, lp);
+        }
+        scroll.addView(strip);
+        galleryBox.addView(scroll);
+        galleryBox.setVisibility(View.VISIBLE);
+    }
+
+    private void showPhotoFullscreen(String placeTitle, CommonsPhotoService.Photo item) {
+        LinearLayout box = host.column();
+        box.setPadding(host.dp(14), host.dp(10), host.dp(14), host.dp(8));
+        ImageView preview = new ImageView(host);
+        preview.setAdjustViewBounds(true);
+        preview.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        preview.setImageBitmap(item.bitmap());
+        box.addView(preview, new LinearLayout.LayoutParams(-1, host.dp(300)));
+        host.space(box, 8);
+        String author = item.author().isEmpty() ? "Wikimedia Commons" : item.author();
+        String license = item.license().isEmpty() ? "Giấy phép mở" : item.license();
+        host.label(box, "Tác giả: " + author + " · " + license, 12, TravelScreen.MUTED, false);
+        AlertDialog.Builder dlg = new AlertDialog.Builder(host)
+                .setTitle(placeTitle)
+                .setView(box)
+                .setNegativeButton("Đóng", null);
+        if (!item.pageUrl().isEmpty()) {
+            dlg.setPositiveButton("Xem nguồn ảnh ↗", (d, w) -> open(item.pageUrl()));
+        }
+        dlg.show();
     }
 
     private void showCommonsPhoto(Place place, FrameLayout cover, TextView action, TextView illustrativeCredit,

@@ -73,6 +73,7 @@ final class ItinerarySection {
             params.setMarginEnd(host.dp(8));
             days.addView(item, params);
         }
+
         dates.addView(days);
         host.content.addView(dates);
         dates.post(() -> dates.scrollTo(Math.max(0, currentDay - 1) * host.dp(92), 0));
@@ -199,6 +200,66 @@ final class ItinerarySection {
             entry.setOnClickListener(view -> editActivity(itemIndex));
         }
         host.content.addView(host.action("+  Thêm hoạt động", MainActivity.TINT, MainActivity.BLUE, () -> editActivity(-1)));
+        host.gap(host.content, 12);
+        addJourneyRecapCard(currentTrip);
+    }
+
+    private void addJourneyRecapCard(MainActivity.Trip currentTrip) {
+        int totalStops = 0;
+        int totalDone = 0;
+        for (int d = 0; d < currentTrip.days(); d++) {
+            List<String> dayItems = activities(currentTrip, d);
+            java.util.Set<String> dayDone = loadDoneStops(currentTrip, d);
+            totalStops += dayItems.size();
+            for (String s : dayItems) {
+                if (dayDone.contains(TravelCatalog.fold(ItineraryPlanner.title(s)))) totalDone++;
+            }
+        }
+        boolean finished = totalStops > 0 && totalDone == totalStops;
+        int pct = totalStops == 0 ? 0 : Math.round(totalDone * 100f / totalStops);
+        LinearLayout recap = host.card(host.content, finished ? TravelAppearance.greenTint(host) : MainActivity.WHITE);
+        host.line(recap, finished ? "🎉 Hoàn thành hành trình · " + currentTrip.title() : "🗺️ Tổng kết hành trình",
+                16, finished ? MainActivity.GREEN : MainActivity.NAVY, true);
+        host.line(recap, "Đã đi " + totalDone + "/" + totalStops + " điểm (" + pct + "%) · " + currentTrip.days() + " ngày",
+                13, MainActivity.MUTED, false);
+        host.gap(recap, 8);
+        android.widget.ProgressBar bar = new android.widget.ProgressBar(host, null, android.R.attr.progressBarStyleHorizontal);
+        bar.setMax(100);
+        bar.setProgress(pct);
+        bar.setProgressTintList(android.content.res.ColorStateList.valueOf(finished ? MainActivity.GREEN : MainActivity.BLUE));
+        recap.addView(bar, new LinearLayout.LayoutParams(-1, host.dp(8)));
+        host.gap(recap, 10);
+        recap.addView(host.action("Mở trang tổng kết hành trình", MainActivity.BLUE, MainActivity.WHITE,
+                () -> openJourneySummaryPage(currentTrip)));
+    }
+
+    private void openJourneySummaryPage(MainActivity.Trip currentTrip) {
+        int totalStops = 0;
+        int totalDone = 0;
+        JSONArray daysArr = new JSONArray();
+        for (int d = 0; d < currentTrip.days(); d++) {
+            List<String> dayItems = activities(currentTrip, d);
+            java.util.Set<String> dayDone = loadDoneStops(currentTrip, d);
+            totalStops += dayItems.size();
+            JSONArray visited = new JSONArray();
+            for (String s : dayItems) {
+                String title = ItineraryPlanner.title(s);
+                if (dayDone.contains(TravelCatalog.fold(title))) {
+                    totalDone++;
+                    visited.put(ItineraryPlanner.time(s) + "  " + title);
+                }
+            }
+            try {
+                daysArr.put(new JSONObject().put("day", d + 1).put("total", dayItems.size()).put("visited", visited));
+            } catch (Exception ignored) {}
+        }
+        host.startActivity(new Intent(host, JourneySummaryActivity.class)
+                .putExtra("title", currentTrip.title())
+                .putExtra("destination", currentTrip.destination())
+                .putExtra("days", currentTrip.days())
+                .putExtra("totalStops", totalStops)
+                .putExtra("totalDone", totalDone)
+                .putExtra("daysJson", daysArr.toString()));
     }
 
     private String doneKey(MainActivity.Trip item, int dayIndex) {

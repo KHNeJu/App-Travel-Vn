@@ -55,6 +55,8 @@ public final class  AccountActivity extends TravelScreen {
 
     @Override public void onBackPressed() {
         if (busy) return;
+        if ("password".equals(screenMode)) { profile(TravelCloud.session(this)); return; }
+        if ("terms".equals(screenMode)) { form("signup"); return; }
         if (!TravelCloud.session(this).optString("uid").isEmpty() || "welcome".equals(screenMode)) super.onBackPressed();
         else if ("reset".equals(screenMode)) form("login");
         else welcome();
@@ -75,7 +77,7 @@ public final class  AccountActivity extends TravelScreen {
         brand.setText("Travel VN");
         brand.setTextSize(30);
         brand.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        brand.setTextColor(WHITE);
+        brand.setTextColor(android.graphics.Color.WHITE);
         brand.setGravity(Gravity.CENTER);
         banner.addView(brand, new FrameLayout.LayoutParams(-1, -1));
         body.addView(banner, new LinearLayout.LayoutParams(-1, dp(196)));
@@ -120,6 +122,8 @@ public final class  AccountActivity extends TravelScreen {
         input.setInputType(type);
         input.setTypeface(android.graphics.Typeface.DEFAULT);
         input.setHint(hint);
+        input.setTextColor(INK);
+        input.setHintTextColor(MUTED);
         input.setBackground(null);
         wrapper.addView(input, new LinearLayout.LayoutParams(0, dp(50), 1));
         TextView show = button("Hiện", WHITE, BLUE, () -> {});
@@ -219,6 +223,7 @@ public final class  AccountActivity extends TravelScreen {
     }
 
     private void profile(JSONObject account) {
+        screenMode = "profile";
         screen("Hồ sơ của bạn", account.optString("email"));
         LinearLayout card = card(body);
         card.setClipToOutline(true);
@@ -281,6 +286,7 @@ public final class  AccountActivity extends TravelScreen {
     }
 
     private void termsPage() {
+        screenMode = "terms";
         screen("Tài khoản Travel VN", "Điều khoản sử dụng và quyền riêng tư", WHITE);
         label(body, "Travel VN dùng Firebase để quản lý tài khoản email. Thông tin chuyến đi và ảnh bìa được lưu trên thiết bị. Khi bạn dùng Khám phá, từ khóa địa điểm được gửi tới Google Maps.", 15, INK, false);
         space(body, 14);
@@ -290,6 +296,7 @@ public final class  AccountActivity extends TravelScreen {
 
     private void changePassword(JSONObject account) {
         if (busy) return;
+        screenMode = "password";
         screen("Đổi mật khẩu", "Xác minh mật khẩu hiện tại để lưu mật khẩu mới.", WHITE);
         EditText old = field(body, "Mật khẩu hiện tại", PASSWORD);
         EditText next = field(body, "Mật khẩu mới", PASSWORD);

@@ -1,4 +1,4 @@
-# BÁO CÁO TỔNG HỢP DỰ ÁN TRAVEL VN
+    # BÁO CÁO TỔNG HỢP DỰ ÁN TRAVEL VN
 > **Ngày lập báo cáo:** 15/12/2026  
 > **Dự án:** Travel VN (Android Java + Node.js Backend)  
 > **Thư mục mã nguồn:** `e:\ltdd\App-Travel-Vn-main\App-Travel-Vn-main`
@@ -16,8 +16,7 @@ Tổng cộng có **20 lượt trao đổi** xuyên suốt quá trình cải ti�
 | 3 | 03/12/2026 00:41 | *"bạn là tiếp ý 3 đi"* | Mở khóa **chế độ khách (Guest mode)** đầy đủ cho Trang chủ, Hỏi AI, Khám phá, Thống kê, Công nợ, Đánh giá; mở rộng ảnh bìa `destinationPhoto()` phủ 25+ tỉnh/thành. |
 | 4 | 03/12/2026 00:43 | *"bạn còn ý tưởng phát triển và hoàn thiện không"* | Đề xuất các gói nâng cấp tiếp theo (Combo tối ưu lộ trình, AI offline, sao lưu/khôi phục JSON, ảnh nhật ký…). |
 | 5 | 03/12/2026 00:44 | *"2 đi"* | Triển khai **Combo 2**: nâng cấp **Trợ lý AI offline** (`LocalTravelGuide.java`, `AssistantActivity.java`) tra cứu đủ 70 khu vực, lưu lịch sử chat theo chuyến (`chat:<tripId>`), nút `+ Thêm địa điểm`; thêm **Tối ưu thứ tự lộ trình** (Nearest-Neighbor + 2-opt); tạo **`TripBackup.java`** sao lưu/khôi phục toàn bộ hoặc xuất/nhập từng chuyến `.json`; hỗ trợ **đính kèm & xem trước ảnh trong Nhật ký**. |
-| 6 | 03/12/2026 00:54 | *(+ ảnh)* *"sao tôi chạy trên adroid app studio, nó có màn mình đen , k chạy app được v"* | Chẩn đoán nguyên nhân máy ảo `Pixel 6 API 37` bị treo Quick Boot snapshot (`animation-leash of starting_reveal`). |
-| 7 | 03/12/2026 01:01 | *"bạn fix lại lỗi dó giúp giúp tôi"* | Xóa snapshot lỗi và cập nhật `Pixel_6.avd\config.ini` (`fastboot.forceColdBoot=yes`, `hw.gpu.mode=auto`, `hw.ramSize=3072`). |
+| 6 | 03/12/2026 00:54 | *(+   n fix lại lỗi dó giúp giúp tôi"* | Xóa snapshot lỗi và cập nhật `Pixel_6.avd\config.ini` (`fastboot.forceColdBoot=yes`, `hw.gpu.mode=auto`, `hw.ramSize=3072`). |
 | 8 | 03/12/2026 01:08 | *(+ ảnh)* *"này là sao"* | Phát hiện PowerShell ghi UTF-8 BOM vào `config.ini` khiến Android Studio Device Manager báo `Failed to parse properties`. |
 | 9 | 03/12/2026 01:09 | *"fixx giúp sau"* | Ghi lại `config.ini` chuẩn UTF-8 không BOM, xác minh máy ảo khởi động và chạy Travel VN bình thường. |
 | 10 | 03/12/2026 08:50 | *"còn vấn đề về dữ liệu các địa điểm"* | Kiểm toán toàn diện `places-vn.tsv` & `server/index.mjs`: phát hiện 81 điểm biên tập thiếu tọa độ, thiếu mô tả, 231 dòng OSM rác, thiếu danh mục ở một số tỉnh và backend chưa trả tọa độ/cache. |
